@@ -122,18 +122,31 @@ coordinator, and more), compiled the same way as the protocol/error data
 (`scripts/build-data.mjs` → `src/data/agent-roles.json`, checked in, no
 runtime dependency on the GPD repo).
 
-**This is a lookup tool, not GPD's agentic framework.** An MCP server can
-only hand a client tools and data to call — it cannot itself spawn parallel
-subagents, run a multi-phase planning/execution loop, or manage checkpoints
-across turns the way GPD's own command system does inside an installed
-Claude Code session. `gpd_get_agent_role` gets you the same role prompt GPD
-would hand that agent; *acting it out* is on the calling client.
+**These are lookup tools, not GPD's agentic framework by themselves** — an
+MCP server can only hand a client tools and data to call, it can't spawn
+anything on its own. But Claude Code and Cowork sessions *do* natively have
+what orchestration needs: subagent spawning (the `Agent` tool) and a shared,
+dependency-aware task board (`TaskCreate`/`TaskList`/`TaskGet`/`TaskUpdate`).
+Combined with these lookup tools, that's enough to actually retrofit GPD's
+orchestration mechanics — not just its role text. Two companion skills do
+that, at two different scopes:
 
-The `skills/gpd-role/` directory has a Claude Skill (`SKILL.md`) that does
-exactly that: install it in Claude Code or **Claude Cowork** (both use the
-same Skill mechanism), and it teaches Claude to call these tools, resolve
-the right GPD role for the task, and adopt its responsibilities/judgment —
-translating GPD-specific mechanics (its own file paths, other GPD agents by
-name, its own `gpd-mcp-*` tools) into what's actually available in the
-current session, since none of that resolves outside an installed GPD
-project. See `skills/gpd-role/SKILL.md` for the exact translation rules.
+- **`skills/gpd-role/`** — adopt *one* GPD role for the current task, in the
+  current single-agent conversation. Resolves the role, reads its
+  `portability_note`, translates GPD-specific mechanics (its own file paths,
+  other GPD agents by name, its own `gpd-mcp-*` tools) into what's actually
+  available, and carries on as that role.
+- **`skills/gpd-orchestrate/`** — run a whole *phase*: decompose a goal into
+  dependency-ordered tasks, register them on the native task board, spawn a
+  role-appropriate subagent per eligible task (wave-parallel, using the
+  `Agent` tool), verify each result with the `physics_*` tools before
+  accepting it, advance waves as dependencies clear, and hand back a phase
+  summary. This is the multi-agent counterpart — real parallel workers and a
+  verification gate, the way GPD's `execute-phase` → `verify-work` loop
+  works inside an installed project. It approximates GPD's orchestration
+  mechanics, not its full contract schema (claims/hypotheses/acceptance
+  tests) or its cross-session state persistence (`STATE.md`, checkpoints) —
+  see the skill's own "Honest scope" section for exactly what carries over.
+
+Both work in Claude Code and in **Claude Cowork**, which share the same
+Skill mechanism.
