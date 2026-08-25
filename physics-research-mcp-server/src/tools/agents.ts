@@ -7,12 +7,12 @@
  * Important scope note: this is a LOOKUP tool, not an orchestrator. An MCP
  * server can only expose tools and data for a client to call — it cannot
  * itself spawn subagents, run a planning/execution loop, or manage
- * checkpoints the way GPD's command system does inside Claude Code. Calling
- * `gpd_get_agent_role` gets you the same role prompt GPD would hand that
- * agent; actually *acting it out* (adopting the persona for the rest of the
- * conversation, or spawning it as a subagent) is up to the calling client —
- * e.g. a Claude Code/Cowork Skill that calls this tool and then follows the
- * returned prompt, or a Task/subagent spawn seeded with it.
+ * checkpoints the way GPD's command system does inside an installed runtime.
+ * Calling `gpd_get_agent_role` gets you the same role prompt GPD would hand
+ * that agent; actually *acting it out* (adopting the persona for the rest of
+ * the conversation, or spawning it as a subagent) is up to the calling
+ * client — e.g. a Skill that calls this tool and then follows the returned
+ * prompt, or a Task/subagent spawn seeded with it.
  *
  * The role prompts also reference GPD-internal machinery (GPD_INSTALL_DIR
  * templates, other GPD agents by name, CONTEXT.md/STATE.md conventions,
@@ -40,7 +40,7 @@ const SLUGS = AGENT_ROLES.map((r) => r.slug) as [string, ...string[]];
 const ROLE_FAMILIES = Array.from(new Set(AGENT_ROLES.map((r) => r.role_family).filter((f): f is string => f !== null)));
 
 const PORTABILITY_NOTE =
-  "This role prompt was authored for GPD running inside an installed Claude Code/Gemini/Codex " +
+  "This role prompt was authored for GPD running inside an installed AI coding runtime " +
   "session, and references GPD-specific machinery (file paths under {GPD_INSTALL_DIR}, other GPD " +
   "agents by name, gpd-mcp-* tools, CONTEXT.md/STATE.md conventions) that will not resolve outside " +
   "a GPD project. Adopt the responsibilities, judgment, and output discipline described — treat " +

@@ -3,7 +3,7 @@
  * Local runner for physics-research-mcp-server.
  *
  * Two transports, selected by TRANSPORT env var (default stdio):
- *   TRANSPORT=stdio  -> for local MCP clients (Claude Code, Claude Desktop, MCP Inspector)
+ *   TRANSPORT=stdio  -> for local MCP clients (desktop apps, IDE integrations, MCP Inspector)
  *   TRANSPORT=http   -> Streamable HTTP on $PORT (default 3000), for testing the
  *                       same code path used by the Vercel deployment (api/mcp.ts)
  */
