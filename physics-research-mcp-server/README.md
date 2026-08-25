@@ -30,6 +30,9 @@ user-supplied key).
 | `arxiv_search` | Search arXiv's public API (no auth) |
 | `arxiv_get_paper` | Fetch metadata for one arXiv ID |
 | `wolfram_alpha_query` | Short-answer Wolfram\|Alpha query (requires a free `WOLFRAM_APP_ID`; degrades gracefully without one) |
+| `gpd_list_agent_roles` | List GPD's 24 specialist agent role definitions (planner, executor, verifier, referee, ...) |
+| `gpd_get_agent_role` | Fetch one agent's full role prompt, to adopt its responsibilities/judgment for a task |
+| `gpd_find_agent_role_for_task` | Given a task description, suggest which GPD role fits best |
 
 The protocol library and error catalog are compiled once from GPD's bundled
 reference corpus (`scripts/build-data.mjs`) into static JSON checked into
@@ -107,6 +110,30 @@ environment variable on your deployment.
   `wolframscript`-based bridge (which assumes a local Wolfram Engine
   install).
 - **Left out of this server** (GPD-specific, not portable to a stateless
-  web MCP): `gpd-mcp-state` (project/phase/checkpoint tracking) and
-  `gpd-mcp-skills` (GPD's own agent-prompt library) both require a live GPD
-  project directory on disk and have no meaning without one.
+  web MCP): `gpd-mcp-state` (project/phase/checkpoint tracking) requires a
+  live GPD project directory on disk and has no meaning without one.
+
+## GPD's agent roles: what's exported, what isn't
+
+`gpd_list_agent_roles` / `gpd_get_agent_role` / `gpd_find_agent_role_for_task`
+expose the text of GPD's 24 agent role definitions (`src/gpd/agents/*.md` in
+the GPD repo — planner, executor, verifier, debugger, referee, notation
+coordinator, and more), compiled the same way as the protocol/error data
+(`scripts/build-data.mjs` → `src/data/agent-roles.json`, checked in, no
+runtime dependency on the GPD repo).
+
+**This is a lookup tool, not GPD's agentic framework.** An MCP server can
+only hand a client tools and data to call — it cannot itself spawn parallel
+subagents, run a multi-phase planning/execution loop, or manage checkpoints
+across turns the way GPD's own command system does inside an installed
+Claude Code session. `gpd_get_agent_role` gets you the same role prompt GPD
+would hand that agent; *acting it out* is on the calling client.
+
+The `skills/gpd-role/` directory has a Claude Skill (`SKILL.md`) that does
+exactly that: install it in Claude Code or **Claude Cowork** (both use the
+same Skill mechanism), and it teaches Claude to call these tools, resolve
+the right GPD role for the task, and adopt its responsibilities/judgment —
+translating GPD-specific mechanics (its own file paths, other GPD agents by
+name, its own `gpd-mcp-*` tools) into what's actually available in the
+current session, since none of that resolves outside an installed GPD
+project. See `skills/gpd-role/SKILL.md` for the exact translation rules.

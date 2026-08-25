@@ -25,6 +25,10 @@
  *     arXiv's public API, directly.
  *   - wolfram_alpha_query
  *     Optional, requires a user-supplied WOLFRAM_APP_ID.
+ *   - gpd_list_agent_roles / gpd_get_agent_role / gpd_find_agent_role_for_task
+ *     Lookup over GPD's 24 specialist agent role prompts (planner, executor,
+ *     verifier, referee, ...) — a lookup tool, not an orchestrator; see
+ *     tools/agents.ts for the scope note on what this can and can't replicate.
  */
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -34,6 +38,7 @@ import { registerProtocolTools } from "./tools/protocols.js";
 import { registerErrorCatalogTools } from "./tools/errors.js";
 import { registerArxivTools } from "./tools/arxiv.js";
 import { registerWolframTools } from "./tools/wolfram.js";
+import { registerAgentTools } from "./tools/agents.js";
 
 export const SERVER_NAME = "physics-research-mcp-server";
 export const SERVER_VERSION = "1.0.0";
@@ -47,6 +52,7 @@ export function createServer(): McpServer {
   registerErrorCatalogTools(server);
   registerArxivTools(server);
   registerWolframTools(server);
+  registerAgentTools(server);
 
   return server;
 }

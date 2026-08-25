@@ -20,6 +20,7 @@ const OUT_DIR = path.join(__dirname, "..", "src", "data");
 const repoRoot = process.argv[2] || path.join(__dirname, "..", "..");
 const protocolsDir = path.join(repoRoot, "src", "gpd", "specs", "references", "protocols");
 const errorsDir = path.join(repoRoot, "src", "gpd", "specs", "references", "verification", "errors");
+const agentsDir = path.join(repoRoot, "src", "gpd", "agents");
 
 function stripFrontmatter(text) {
   if (text.startsWith("---\n")) {
@@ -143,11 +144,70 @@ function buildErrorCatalog() {
   return entries;
 }
 
+// ─── GPD Agent Roles ────────────────────────────────────────────────────────
+// Source files are Markdown with a simple `key: value` YAML frontmatter block
+// (no nested structures except a `role_kits:` list) followed by the agent's
+// role prompt. Frontmatter is parsed field-by-field rather than with a full
+// YAML parser since the shape is small and stable.
+
+function parseAgentFrontmatter(raw) {
+  if (!raw.startsWith("---\n")) return { fields: {}, body: raw };
+  const end = raw.indexOf("\n---", 4);
+  if (end === -1) return { fields: {}, body: raw };
+  const frontmatter = raw.slice(4, end);
+  const body = raw.slice(end + 4).replace(/^\s+/, "");
+
+  const fields = {};
+  const lines = frontmatter.split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const match = line.match(/^([a-z_]+):\s*(.*)$/i);
+    if (!match) continue;
+    const [, key, rest] = match;
+    if (rest.trim() === "") {
+      // Possible following list block (e.g. `role_kits:\n  - foo\n  - bar`)
+      const items = [];
+      while (i + 1 < lines.length && /^\s*-\s+/.test(lines[i + 1])) {
+        i++;
+        items.push(lines[i].replace(/^\s*-\s+/, "").trim());
+      }
+      fields[key] = items;
+    } else {
+      fields[key] = rest.trim();
+    }
+  }
+  return { fields, body: body.trim() };
+}
+
+function buildAgentRoles() {
+  const files = fs.readdirSync(agentsDir).filter((f) => f.endsWith(".md"));
+  const roles = [];
+  for (const file of files) {
+    const raw = fs.readFileSync(path.join(agentsDir, file), "utf-8");
+    const { fields, body } = parseAgentFrontmatter(raw);
+    const slug = slugify(file);
+    roles.push({
+      slug,
+      name: fields.name || slug,
+      description: fields.description || "",
+      role_family: fields.role_family || null,
+      tools: typeof fields.tools === "string" ? fields.tools.split(",").map((t) => t.trim()) : [],
+      prompt: body,
+    });
+  }
+  roles.sort((a, b) => a.slug.localeCompare(b.slug));
+  return roles;
+}
+
 function main() {
   if (!fs.existsSync(protocolsDir) || !fs.existsSync(errorsDir)) {
     console.error(`Could not find GPD reference data under: ${repoRoot}`);
     console.error(`Expected: ${protocolsDir}`);
     console.error(`Expected: ${errorsDir}`);
+    process.exit(1);
+  }
+  if (!fs.existsSync(agentsDir)) {
+    console.error(`Could not find GPD agents under: ${agentsDir}`);
     process.exit(1);
   }
 
@@ -166,6 +226,10 @@ function main() {
       `WARNING: expected ~104 catalogued error classes, only parsed ${errors.length}. Check table format changes.`
     );
   }
+
+  const agentRoles = buildAgentRoles();
+  fs.writeFileSync(path.join(OUT_DIR, "agent-roles.json"), JSON.stringify(agentRoles, null, 2));
+  console.log(`Wrote ${agentRoles.length} agent roles -> src/data/agent-roles.json`);
 }
 
 main();
