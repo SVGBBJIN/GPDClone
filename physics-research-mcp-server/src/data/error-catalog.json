@@ -1,0 +1,938 @@
+[
+  {
+    "id": 1,
+    "name": "Wrong Clebsch-Gordan coefficients",
+    "description": "LLMs frequently produce incorrect CG coefficients, especially for j > 1. They memorize common low-j values but interpolate or hallucinate for less common cases. Wigner 3j, 6j, and 9j symbols are even more error-prone.",
+    "detection_strategy": "Verify every CG coefficient against tabulated values (Particle Data Group, Varshalovich tables) or compute via the recursion relation: j_2 m_2 | j m> involves a three-term recursion in m_1 that can be checked mechanically. For 3j/6j/9j symbols: verify symmetry properties (even permutations, column swaps) and special values (one j = 0). Numerical libraries (sympy.physics.wigner) provide exact rational values.",
+    "example": "LLM writes <1,1;1,-1|1,0> = 1/sqrt(2). Correct value: 1/sqrt(2). But for <1,1;1,0|2,1> the LLM may write 1/sqrt(2) when the correct value is 1/sqrt(6). Always verify.",
+    "domain": "Core (CG coefficients, Green's functions, group theory, thermo)",
+    "source_file": "llm-errors-core.md"
+  },
+  {
+    "id": 2,
+    "name": "N-particle symmetrization errors",
+    "description": "Wrong symmetrization/antisymmetrization factors for identical particles. The 1/sqrt(N!) normalization for N identical particles is frequently omitted, doubled, or applied incorrectly. Slater determinants vs permanents confused. Second-quantized operators with wrong commutation/anticommutation relations.",
+    "detection_strategy": "Check particle exchange symmetry explicitly: swap any two identical particles and verify the wavefunction picks up +1 (bosons) or -1 (fermions). Verify normalization: <psi|psi> = 1 after symmetrization. For second quantization: verify [a_i, a_j^dag] = delta_{ij} (bosons) or {c_i, c_j^dag} = delta_{ij} (fermions) is maintained throughout. Count the number of terms in a symmetrized state of N particles: N! for full (anti)symmetrization.",
+    "example": "LLM writes the 3-boson state as |1,1,2> + |1,2,1> + |2,1,1> without the 1/sqrt(3!) = 1/sqrt(6) normalization, or applies 1/3! instead of 1/sqrt(3!).",
+    "domain": "Core (CG coefficients, Green's functions, group theory, thermo)",
+    "source_file": "llm-errors-core.md"
+  },
+  {
+    "id": 3,
+    "name": "Confusing Green's function types",
+    "description": "LLMs mix up retarded (G^R), advanced (G^A), time-ordered (G^T/G^F), Matsubara (G^M), lesser (G^<), and greater (G^>) Green's functions. Each has different analytic structure, pole prescriptions, and physical meaning. Using the wrong one gives wrong spectral functions, wrong transport coefficients, or acausal responses.",
+    "detection_strategy": "Check the analytic structure: G^R is analytic in the upper half-plane (Im(omega) > 0). G^A is analytic in the lower half-plane. G^T has poles on both sides. Matsubara G is defined only at discrete frequencies i*omega_n. Verify the spectral representation: G^R(omega) = integral d(omega') A(omega') / (omega - omega' + i*eta) with A(omega') >= 0. Check the KMS relation between G^< and G^> at finite temperature.",
+    "example": "LLM uses the Feynman propagator 1/(k^2 - m^2 + i*epsilon) when the retarded propagator 1/((k_0 + i*eta)^2 - k^2 - m^2) is needed, giving wrong causal structure for a response function.",
+    "domain": "Core (CG coefficients, Green's functions, group theory, thermo)",
+    "source_file": "llm-errors-core.md"
+  },
+  {
+    "id": 4,
+    "name": "Wrong group theory for non-SU(2)",
+    "description": "LLMs have good SU(2) intuition but struggle with SU(3), SU(N), SO(N), Sp(N), and exceptional groups. Common errors: wrong Casimir eigenvalues, wrong representation dimensions, incorrect tensor product decompositions, wrong root systems and weight diagrams.",
+    "detection_strategy": "Verify Casimir values: for SU(N) fundamental, C_2 = (N^2-1)/(2N). For adjoint, C_2 = N. Check dimensions: SU(3) fundamental = 3, adjoint = 8, symmetric = 6, antisymmetric = 3-bar. Verify tensor products by dimension counting: dim(R_1) * dim(R_2) = sum of dim(R_i) in the decomposition. For exceptional groups: use published Lie algebra tables (Slansky's review, LieART software). Spot check: SU(3) Casimirs: C_2(3) = 4/3, C_2(8) = 3, C_2(6) = 10/3. SU(3) tensor products: 3 ⊗ 3̄ = 8 ⊕ 1 (dim: 9=8+1 ✓), 3 ⊗ 3 = 6 ⊕ 3̄ (dim: 9=6+3 ✓), 8 ⊗ 8 = 27 ⊕ 10 ⊕ 10̄ ⊕ 8 ⊕ 8 ⊕ 1 (dim: 64=27+10+10+8+8+1 ✓).",
+    "example": "LLM decomposes SU(3): 3 ⊗ 3 = 6 ⊕ 3 (correct) but then claims the 6 is the adjoint (wrong — the adjoint is 8). Or gives C_2(8) = 4 instead of the correct C_2(8) = 3.",
+    "domain": "Core (CG coefficients, Green's functions, group theory, thermo)",
+    "source_file": "llm-errors-core.md"
+  },
+  {
+    "id": 5,
+    "name": "Incorrect asymptotic expansions",
+    "description": "LLMs produce asymptotic expansions with wrong coefficients, wrong powers, or wrong logarithmic terms. They may confuse the asymptotic expansion of similar functions (Bessel J_n vs Y_n vs H_n, Airy Ai vs Bi). Stokes phenomena (exponentially small terms that switch on across anti-Stokes lines) are almost always wrong.",
+    "detection_strategy": "Compare the leading coefficient with the exact result evaluated numerically at large argument. For Bessel functions: J_n(x) ~ sqrt(2/(pi*x)) cos(x - n*pi/2 - pi/4) for large x — verify the phase. Check subleading terms against DLMF (Digital Library of Mathematical Functions, dlmf.nist.gov). For Stokes phenomena: verify that the exponentially small contribution has the correct Stokes multiplier (usually +/- i) across the correct ray in the complex plane.",
+    "example": "LLM writes the Stirling approximation as n! ~ sqrt(2*pi*n) (n/e)^n but then uses log(n!) ~ n*log(n) - n without the (1/2)*log(2*pi*n) correction, which matters at finite n.",
+    "domain": "Core (CG coefficients, Green's functions, group theory, thermo)",
+    "source_file": "llm-errors-core.md"
+  },
+  {
+    "id": 6,
+    "name": "Delta function mishandling",
+    "description": "Incorrect treatment of delta functions, especially delta(f(x)) and delta functions of multiple variables. The identity delta(f(x)) = sum_i delta(x - x_i) / |f'(x_i)| (where x_i are simple zeros of f) is frequently misapplied: wrong Jacobian, missed roots, or applied when f has higher-order zeros. Delta functions in curved coordinates (delta on a sphere, delta in momentum space) require metric factors.",
+    "detection_strategy": "Verify the delta(f(x)) identity by integrating both sides against a test function g(x) and checking equality. For each root x_i of f(x): verify f(x_i) = 0, verify f'(x_i) != 0 (simple zero), compute |f'(x_i)| explicitly. For multi-dimensional delta functions: verify the Jacobian determinant. For distributional identities: test with multiple smooth, compactly supported test functions.",
+    "example": "LLM writes delta(x^2 - a^2) = delta(x-a) + delta(x+a), missing the factor 1/(2|a|). The correct expression is delta(x^2 - a^2) = [delta(x-a) + delta(x+a)] / (2|a|).",
+    "domain": "Core (CG coefficients, Green's functions, group theory, thermo)",
+    "source_file": "llm-errors-core.md"
+  },
+  {
+    "id": 7,
+    "name": "Wrong phase conventions",
+    "description": "Condon-Shortley phase convention for spherical harmonics is the most common source of sign errors in angular momentum calculations. LLMs may use inconsistent phase conventions within a single calculation, mixing Condon-Shortley with other conventions. The relative phase between different m states matters for interference and selection rules.",
+    "detection_strategy": "Verify consistency with standard tables: Y_1^1 = -sqrt(3/(8*pi)) sin(theta) e^{i*phi} (Condon-Shortley has the (-1)^m factor for m > 0). Check that Y_l^{-m} = (-1)^m (Y_l^m)^* (complex conjugate relation). Verify orthonormality: integral Y_l^m (Y_{l'}^{m'})^* d(Omega) = delta_{ll'} delta_{mm'}. Check that the ladder operators J_+/J_- produce the correct phases: J_+ |j,m> = sqrt(j(j+1)-m(m+1)) |j,m+1>.",
+    "example": "LLM computes a matrix element involving Y_2^1 and Y_1^1 and gets a sign error because it used Condon-Shortley phase for Y_2^1 but not for Y_1^1, or vice versa. The error propagates to wrong angular distributions.",
+    "domain": "Core (CG coefficients, Green's functions, group theory, thermo)",
+    "source_file": "llm-errors-core.md"
+  },
+  {
+    "id": 8,
+    "name": "Confusing intensive/extensive quantities",
+    "description": "LLMs mix up quantities that scale with system size (extensive: energy, entropy, particle number, volume) and those that don't (intensive: temperature, pressure, chemical potential, density). This produces wrong thermodynamic relations, wrong scaling arguments, and physically nonsensical results in the thermodynamic limit.",
+    "detection_strategy": "Check scaling with system size N or volume V: double the system by combining two copies. Extensive quantities double; intensive quantities stay the same. Energy E is extensive; energy per particle E/N is intensive. Free energy F is extensive; free energy density f = F/V is intensive. Entropy S is extensive; entropy per particle s = S/N is intensive. The chemical potential mu = (partial F / partial N)_{T,V} is intensive. Spot check: ideal gas at T = 300 K, N = 6×10²³, V = 22.4 L. F = -Nk_BT[1 + ln(V/(Nλ³))] where λ = h/√(2πmk_BT) ≈ 1.7×10⁻¹¹ m for N₂. F/N ≈ -0.6 eV/particle (intensive). F ≈ -3.6×10²² eV (extensive). If F and F/N have the same magnitude, the scaling is wrong.",
+    "example": "LLM writes the free energy density f = -T log(Z) instead of f = -T log(Z)/V, making an extensive quantity look intensive. Or writes the partition function of N independent particles as Z = z^N without accounting for the 1/N! factor for indistinguishable particles.",
+    "domain": "Core (CG coefficients, Green's functions, group theory, thermo)",
+    "source_file": "llm-errors-core.md"
+  },
+  {
+    "id": 9,
+    "name": "Incorrect thermal field theory",
+    "description": "LLMs confuse real-time (Schwinger-Keldysh) and imaginary-time (Matsubara) formalisms. Common errors: wrong periodicity conditions, incorrect analytic continuation from imaginary to real time, wrong Kubo formulas, missing vertex corrections in transport calculations, confusing equilibrium and non-equilibrium Green's functions.",
+    "detection_strategy": "Verify the KMS (Kubo-Martin-Schwinger) condition: G^>(t) = G^<(t + i*beta) relating greater and lesser Green's functions. In frequency space: G^>(omega) = e^{beta*omega} G^<(omega). This is an exact relation — violation means an error. Check that the spectral function satisfies the sum rule and is non-negative. Verify that transport coefficients satisfy Onsager reciprocal relations. For the Matsubara formalism: verify bosonic/fermionic frequency sums give the correct Bose-Einstein/Fermi-Dirac distributions in the non-interacting limit.",
+    "example": "LLM computes the thermal conductivity using the retarded current-current correlator but forgets the vertex correction, violating the Ward identity and producing a thermal conductivity that depends on the gauge.",
+    "domain": "Core (CG coefficients, Green's functions, group theory, thermo)",
+    "source_file": "llm-errors-core.md"
+  },
+  {
+    "id": 10,
+    "name": "Wrong tensor decompositions in GR",
+    "description": "In general relativity, tensors are decomposed into trace, symmetric traceless, and antisymmetric parts. LLMs frequently get the projectors wrong, especially for higher-rank tensors. The Weyl tensor (traceless part of Riemann) and Ricci tensor (trace part) have specific symmetries and identities that are often violated.",
+    "detection_strategy": "Verify that trace + traceless + antisymmetric parts sum to the original tensor. For the Riemann tensor: verify R_{abcd} = C_{abcd} + (terms involving R_{ab} and R), where the Weyl tensor C_{abcd} is completely traceless (g^{ac} C_{abcd} = 0). Check symmetries: R_{abcd} = R_{cdab} = -R_{bacd}, R_{[abcd]} = 0 (first Bianchi). Verify the contracted Bianchi identity: nabla^a G_{ab} = 0 where G_{ab} = R_{ab} - (1/2) g_{ab} R. Evaluate in a specific simple spacetime (Schwarzschild, FLRW) as a cross-check.",
+    "example": "LLM decomposes the Riemann tensor in d dimensions but uses the 4D formula for the Weyl tensor without adjusting the prefactors for general d. In d dimensions: R_{abcd} = C_{abcd} + (2/(d-2))(g_{a[c}R_{d]b} - g_{b[c}R_{d]a}) - (2/((d-1)(d-2))) R g_{a[c}g_{d]b}. The d-dependent prefactors are frequently wrong.",
+    "domain": "Core (CG coefficients, Green's functions, group theory, thermo)",
+    "source_file": "llm-errors-core.md"
+  },
+  {
+    "id": 11,
+    "name": "Hallucinating mathematical identities",
+    "description": "LLMs generate plausible-looking but false mathematical identities. These are especially dangerous because they look authoritative and may be close to a real identity. Common targets: special function identities, summation formulas, integral representations, contour integral evaluations, combinatorial identities.",
+    "detection_strategy": "Evaluate BOTH sides of any claimed identity numerically at 3-5 test points with different parameter values. Use high-precision arithmetic (mpmath, Mathematica) to distinguish true identities from numerical coincidences. Check limiting cases where one side simplifies. Verify consistency with known recursion relations. For summation formulas: compute partial sums numerically. For integral identities: evaluate both sides by numerical quadrature.",
+    "example": "LLM claims integral_0^inf x^{s-1}/(e^x + 1) dx = (1 - 2^{1-s}) Gamma(s) zeta(s), which IS correct. But then \"generalizes\" to integral_0^inf x^{s-1}/(e^x + a) dx = (1 - a*2^{1-s}) Gamma(s) zeta(s), which is WRONG for a != 1. The real formula involves the polylogarithm.",
+    "domain": "Core (CG coefficients, Green's functions, group theory, thermo)",
+    "source_file": "llm-errors-core.md"
+  },
+  {
+    "id": 12,
+    "name": "Incorrect Grassmann algebra signs",
+    "description": "Grassmann (anticommuting) variables obey theta_i * theta_j = -theta_j * theta_i. LLMs frequently lose track of signs when reordering Grassmann variables, computing Gaussian integrals over Grassmann variables, evaluating fermionic path integrals, or performing Hubbard-Stratonovich transformations with fermion bilinears. The sign errors compound exponentially with the number of fermion exchanges.",
+    "detection_strategy": "Verify anticommutation at every step: when exchanging two adjacent Grassmann variables, insert a factor of (-1). Count the total number of exchanges and verify the overall sign. For Gaussian integrals: integral d(theta-bar) d(theta) exp(theta-bar M theta) = det(M) (NOT det(M)^{-1/2} as for bosons). For Pfaffians: integral product d(theta_i) exp(1/2 theta^T A theta) = Pf(A). Verify Pf(A)^2 = det(A). Check signs by comparing the 2x2 case (where everything can be computed by hand) before trusting the general result.",
+    "example": "LLM computes the fermion determinant for a 2-flavor system and gets det(M)^2 instead of det(M*M^dag) = |det(M)|^2 because it lost a sign when reordering the Grassmann integration variables, which changes the relative sign between the two flavors' contributions.",
+    "domain": "Core (CG coefficients, Green's functions, group theory, thermo)",
+    "source_file": "llm-errors-core.md"
+  },
+  {
+    "id": 13,
+    "name": "Boundary condition hallucination",
+    "description": "LLMs apply wrong boundary conditions or silently assume periodic/infinite domain when the problem specifies Dirichlet, Neumann, or Robin conditions. They also confuse regularity conditions at the origin with boundary conditions at infinity, or impose too many/few conditions for the order of the ODE/PDE.",
+    "detection_strategy": "Explicitly verify BCs match the problem statement: list every boundary, write the condition imposed there, and confirm it is the one specified. For ODEs: an n-th order ODE needs exactly n conditions. For PDEs: verify the type (elliptic needs boundary data on entire boundary; hyperbolic needs initial + boundary data; parabolic needs initial data + boundary on spatial domain). Check that the solution actually satisfies the BCs by substituting back.",
+    "example": "LLM solves particle-in-a-box with periodic BCs (psi(0) = psi(L), psi'(0) = psi'(L)) instead of Dirichlet BCs (psi(0) = psi(L) = 0), giving wrong energy spectrum E_n = (2*pi*n*hbar)^2/(2mL^2) instead of the correct E_n = (n*pi*hbar)^2/(2mL^2).",
+    "domain": "Core (CG coefficients, Green's functions, group theory, thermo)",
+    "source_file": "llm-errors-core.md"
+  },
+  {
+    "id": 14,
+    "name": "Operator ordering errors",
+    "description": "Beyond Grassmann signs (class 12), LLMs make errors in normal ordering vs time ordering, truncate the Baker-Campbell-Hausdorff formula too early, and mishandle Lie algebra commutators for groups beyond SU(2). Creation/annihilation operator ordering affects vacuum expectation values; getting it wrong changes physical predictions.",
+    "detection_strategy": "Verify ordering explicitly at every step. For normal ordering: move all creation operators to the left using commutation/anticommutation relations, tracking all extra terms. For BCH: exp(A)exp(B) = exp(A + B + [A,B]/2 + ...) — verify the expansion is carried to sufficient order by computing the next omitted term and confirming it is negligible. For Lie algebras: verify structure constants satisfy the Jacobi identity [X,[Y,Z]] + [Y,[Z,X]] + [Z,[X,Y]] = 0.",
+    "example": "LLM applies BCH formula exp(A)exp(B) = exp(A+B+[A,B]/2) when A and B don't commute with [A,B]. The missing term [A,[A,B]]/12 + [B,[B,A]]/12 can be the same order as [A,B]/2 when the operators have comparable norms.",
+    "domain": "Core (CG coefficients, Green's functions, group theory, thermo)",
+    "source_file": "llm-errors-core.md"
+  },
+  {
+    "id": 15,
+    "name": "Dimensional analysis failures",
+    "description": "Expressions with inconsistent dimensions, especially when switching between unit systems (natural units ↔ SI ↔ Gaussian) or restoring factors of c, hbar, k_B. LLMs frequently drop or duplicate conversion factors, producing results that are off by powers of fundamental constants.",
+    "detection_strategy": "Track powers of [M], [L], [T], [Q], [Theta] through every step. When converting from natural units: identify every quantity's mass dimension, then restore hbar and c using [hbar] = M L^2 T^{-1} and [c] = L T^{-1}. Verify every argument of exp, log, sin, cos is dimensionless. Check that both sides of every equation have identical dimensions.",
+    "example": "LLM writes the Hawking temperature as T_H = 1/(8*pi*M) in natural units, then converts to SI as T_H = 1/(8*pi*M) without restoring hbar and c. Correct SI expression: T_H = hbar*c^3/(8*pi*G*M*k_B). Missing factors change the answer by ~10^{60}.",
+    "domain": "Core (CG coefficients, Green's functions, group theory, thermo)",
+    "source_file": "llm-errors-core.md"
+  },
+  {
+    "id": 16,
+    "name": "Series truncation errors",
+    "description": "Mixing orders: keeping some O(g^3) terms while dropping others at the same order, or including \"easy\" higher-order terms while omitting hard ones. Incorrect asymptotic matching between different regimes. Confusing convergent series (keep all terms) with asymptotic series (optimal truncation).",
+    "detection_strategy": "Explicitly count orders: at each order O(g^n), list ALL terms that contribute and verify all are included. For asymptotic series: the optimal truncation is at the term where",
+    "example": "a_n * g^n",
+    "domain": "Core (CG coefficients, Green's functions, group theory, thermo)",
+    "source_file": "llm-errors-core.md"
+  },
+  {
+    "id": 17,
+    "name": "Correlation vs response function confusion",
+    "description": "LLMs confuse time-ordered (Feynman), retarded, advanced, and symmetrized correlation functions. At zero temperature these are simply related, but at finite temperature they are genuinely different objects with different analytic structures, physical meanings, and KMS relations. Using the wrong one gives wrong transport coefficients, wrong spectral functions, or acausal responses.",
+    "detection_strategy": "Check analytic structure: retarded G^R has poles only in lower half-plane (causal); time-ordered G^T has poles on both sides; symmetrized correlator is real. Verify KMS relation: G^>(omega) = e^{beta*omega} * G^<(omega). Check that the spectral function A(omega) = -Im[G^R(omega)]/pi is non-negative. For transport: Kubo formula uses retarded correlator, NOT time-ordered.",
+    "example": "LLM computes the electrical conductivity using the time-ordered current-current correlator instead of the retarded one. At T = 0 they agree (up to a factor), but at finite T the time-ordered version includes both dissipative and non-dissipative contributions mixed together, giving wrong transport coefficients.",
+    "domain": "Core (CG coefficients, Green's functions, group theory, thermo)",
+    "source_file": "llm-errors-core.md"
+  },
+  {
+    "id": 18,
+    "name": "Integration constant omission",
+    "description": "Forgetting integration constants when solving ODEs, or forgetting gauge transformation parameters. LLMs often write the \"general solution\" of an ODE without the full complement of arbitrary constants, then apply boundary conditions to an incomplete solution. Similarly, gauge transformations require arbitrary functions that are often dropped.",
+    "detection_strategy": "Verify that n-th order ODE solutions contain exactly n arbitrary constants before applying boundary conditions. After applying BCs, verify the solution satisfies ALL conditions (not just the ODE). For gauge transformations: verify the arbitrary gauge function is carried through and that physical observables are independent of it.",
+    "example": "LLM solves the radial Schrodinger equation and writes R(r) = A * j_l(kr) without the second linearly independent solution n_l(kr). For scattering problems, both are needed: R(r) = A*j_l(kr) + B*n_l(kr), with A/B determined by boundary conditions. Dropping n_l silently imposes regularity at the origin, which is wrong for scattering states.",
+    "domain": "Core (CG coefficients, Green's functions, group theory, thermo)",
+    "source_file": "llm-errors-core.md"
+  },
+  {
+    "id": 19,
+    "name": "Wrong degree of freedom counting",
+    "description": "LLMs miscount the number of independent degrees of freedom, especially in constrained systems (gauge theories, systems with first/second class constraints). Wrong DOF count leads to wrong partition functions, wrong entropy, and wrong thermodynamic quantities.",
+    "detection_strategy": "Apply Dirac's constraint analysis: count initial phase space dimension, subtract 2 per first-class constraint and 1 per second-class constraint. For gauge theories: physical DOF = total - 2*(gauge generators). For photons: 4 components - 2 gauge = 2 physical polarizations. For gravitons: 10 components - 8 gauge = 2 physical polarizations. Verify against known results. Spot check DOF table: massless scalar = 1, Dirac fermion in d=4 = 4 (off-shell) / 2 (on-shell, each helicity), massless photon = 2, massive vector (W/Z) = 3, graviton = 2, massless Rarita-Schwinger (spin-3/2) = 2. Standard Model total: 4 (Higgs) + 12 (gauge: 8g + W⁺W⁻Z + γ, with 8×2 + 3×3 + 2 = 27 DOF before EWSB, 28 after counting massive W/Z) + 90 (fermions: 3 gen × 2 helicities × {3 color × (u+d) + (e+ν)} = 3×2×(6+2) = 48 for particles, ×2 for antiparticles but Weyl fermions count once per chirality) — DOF counting is subtle enough that mistakes compound.",
+    "example": "LLM counts 3 polarizations for a massive vector boson (correct) but then uses the same count for a massless photon, getting 3 instead of 2. Or counts 6 components for a symmetric 3x3 tensor instead of the correct 6 independent components, but then forgets to subtract constraints.",
+    "domain": "Core (CG coefficients, Green's functions, group theory, thermo)",
+    "source_file": "llm-errors-core.md"
+  },
+  {
+    "id": 20,
+    "name": "Classical/quantum expression conflation",
+    "description": "LLMs confuse classical and quantum versions of the same quantity: using classical Boltzmann statistics where Bose-Einstein or Fermi-Dirac is needed, using Poisson brackets where commutators are required, or applying classical equipartition beyond its regime of validity.",
+    "detection_strategy": "Check the regime: if hbar*omega >> k_B*T, quantum statistics is essential. Verify that the classical limit (hbar -> 0 or T -> infinity) of the quantum expression reproduces the classical one. For partition functions: quantum Z = Tr[exp(-beta*H)] vs classical Z = integral exp(-beta*H) dq dp / h^N — the h^N and identical-particle 1/N! factors are often wrong. Spot check: the quantum/classical crossover temperature for common systems: Einstein solid Θ_E ≈ 200-300 K for most metals (diamond: 1320 K), Debye temperature Θ_D: Cu = 343 K, Fe = 470 K, diamond = 2230 K. At T = 300 K: C_V(Cu)/3Nk_B ≈ 0.95 (classical OK), C_V(diamond)/3Nk_B ≈ 0.20 (quantum essential). For electrons in metals: Fermi temperature T_F ~ 10⁴-10⁵ K, so electrons are ALWAYS quantum at room temperature.",
+    "example": "LLM computes the specific heat of a solid at low temperature using classical equipartition (C_V = 3Nk_B) instead of the Debye model (C_V ~ T^3 for T << Theta_D). The classical result is wrong by orders of magnitude at T << Theta_D.",
+    "domain": "Core (CG coefficients, Green's functions, group theory, thermo)",
+    "source_file": "llm-errors-core.md"
+  },
+  {
+    "id": 21,
+    "name": "Incorrect analytic continuation branch cuts",
+    "description": "LLMs make errors when analytically continuing expressions through branch cuts, especially in Wick rotation, Matsubara frequency continuation, and dispersion relations. Branch cut placement (where to put the cut), sheet selection (which Riemann sheet), and discontinuity computation are all error-prone.",
+    "detection_strategy": "Verify branch cut locations from the physical spectral representation: cuts correspond to continuous spectrum. Check that the discontinuity across the cut gives the correct spectral function: disc(G) = G(omega + i*eta) - G(omega - i*eta) = -2*pi*i*rho(omega). For Wick rotation: verify the contour does not cross poles or branch cuts (or account for them).",
+    "example": "LLM analytically continues a Matsubara Green's function G(i*omega_n) -> G(omega + i*eta) but uses the wrong Riemann sheet, placing the retarded propagator on the advanced sheet. This flips the sign of Im[G], giving a negative spectral function (unphysical).",
+    "domain": "Core (CG coefficients, Green's functions, group theory, thermo)",
+    "source_file": "llm-errors-core.md"
+  },
+  {
+    "id": 22,
+    "name": "Hubbard-Stratonovich sign errors",
+    "description": "The Hubbard-Stratonovich transformation decouples quartic interactions by introducing auxiliary fields, but the sign of the coupling determines whether the auxiliary field integral is Gaussian (convergent) or anti-Gaussian (divergent). LLMs frequently get this sign wrong, especially for repulsive interactions where the HS field must be imaginary.",
+    "detection_strategy": "For attractive interactions (negative coupling): the HS transformation is straightforward (real auxiliary field). For repulsive interactions (positive coupling): the HS field must be imaginary, or the transformation must be done in a different channel (density vs magnetic). Verify: the functional integral over the auxiliary field must be convergent (Gaussian, not anti-Gaussian). Check by evaluating the saddle point and verifying it gives the correct mean-field result.",
+    "example": "LLM decouples the Hubbard-U interaction with a real HS field in the density channel, but U > 0 (repulsive) requires either an imaginary field or transformation in the magnetic (spin) channel. The resulting functional integral diverges, and the saddle-point approximation gives a nonsensical result.",
+    "domain": "Core (CG coefficients, Green's functions, group theory, thermo)",
+    "source_file": "llm-errors-core.md"
+  },
+  {
+    "id": 23,
+    "name": "Feynman diagram topology miscounting",
+    "description": "LLMs miss diagrams or include topologically equivalent diagrams twice when enumerating Feynman diagrams at a given loop order. They are especially error-prone for: diagrams with identical vertices, self-energy insertions vs vertex corrections, and crossed vs uncrossed diagrams.",
+    "detection_strategy": "Use systematic diagram generation: at n-th order, write all ways to connect n vertices with the correct number of external legs. Verify the count against automated tools (qgraf, FeynArts) when possible. Check that the total number of diagrams matches known results for standard processes. Verify that each diagram's symmetry factor is computed from the automorphism group, not guessed. Spot check diagram counts: QED e⁺e⁻ → μ⁺μ⁻ at tree level = 1 diagram, at one-loop = 5 diagrams (vertex × 2, self-energy × 2, box × 1). φ⁴ theory vacuum diagrams: 1-loop = 1 (symmetry factor 1/8), 2-loop = 2 (sunset 1/48 and double-bubble 1/16). QED vacuum polarization: 1-loop = 1 diagram (symmetry factor 1).",
+    "example": "LLM computes the two-loop photon self-energy in QED and finds 2 diagrams, missing the diagram with a fermion self-energy insertion on the internal line. The correct count is 3 distinct topologies at two loops, and the missing diagram contributes at the same order.",
+    "domain": "Core (CG coefficients, Green's functions, group theory, thermo)",
+    "source_file": "llm-errors-core.md"
+  },
+  {
+    "id": 24,
+    "name": "Variational bound violations",
+    "description": "LLMs produce variational energies that lie BELOW the exact ground state energy, which violates the variational principle. This indicates errors in the Hamiltonian matrix elements, normalization, or the purported \"exact\" comparison value. They also apply variational bounds to non-variational methods (coupled cluster, perturbation theory) where no bound exists.",
+    "detection_strategy": "The variational principle guarantees E_trial >= E_exact for the true ground state in the correct symmetry sector. If a computed energy is below a known exact result, one of: (a) wrong Hamiltonian, (b) wrong matrix elements, (c) normalization error, (d) wrong symmetry sector, (e) the \"exact\" comparison value is wrong. For non-variational methods (CC, MBPT): no bound applies — do not use the variational bound as a validity check.",
+    "example": "LLM reports a VMC energy of -2.905 Hartree for helium, which is below the exact value of -2.903724 Hartree. This indicates a normalization error in the trial wavefunction or wrong matrix element evaluation — the variational principle absolutely forbids E_trial < E_exact.",
+    "domain": "Core (CG coefficients, Green's functions, group theory, thermo)",
+    "source_file": "llm-errors-core.md"
+  },
+  {
+    "id": 25,
+    "name": "Partition function vs generating functional confusion",
+    "description": "LLMs confuse the statistical mechanics partition function Z = Tr[exp(-beta H)] (a number, the sum of Boltzmann weights) with the quantum field theory generating functional Z[J] = integral D[phi] exp(iS[phi] + i integral J phi) (a functional of the source J). Derivatives of Z give thermodynamic quantities; functional derivatives of Z[J] give correlation functions. Using the wrong Z produces wrong correlation functions, wrong thermodynamic potentials, or dimensionally nonsensical results. The connected generating functional W[J] = -i ln Z[J] and the effective action Gamma[phi_cl] = W[J] - integral J phi_cl add further opportunities for confusion.",
+    "detection_strategy": "Verify which Z is being used: (1) Z (stat mech) is a dimensionless number depending on beta, V, N. Its logarithm gives the free energy: F = -k_B T ln Z. (2) Z[J] (QFT) is a functional of J(x). Its functional derivatives give n-point functions: <phi(x_1)...phi(x_n)> = (1/Z[0]) (delta^n Z[J] / delta J(x_1)...delta J(x_n))|_{J=0}. Check: does the expression involve ordinary derivatives (stat mech) or functional derivatives (QFT)? Is the argument a number (beta) or a function (J(x))? For the free energy: F = -k_B T ln Z (stat mech) vs W[J] = -i ln Z[J] (QFT) — the factors of i, T, and the meaning of \"ln\" are all different.",
+    "example": "LLM writes the two-point correlation function as <phi(x) phi(y)> = (1/Z) d^2Z/dJ(x)dJ(y) using ordinary derivatives instead of functional derivatives delta/delta J(x). With ordinary derivatives, this is zero (J is not a variable, it's a function). The correct expression uses delta^2 Z[J] / (delta J(x) delta J(y))|_{J=0}, which gives the propagator.",
+    "domain": "Core (CG coefficients, Green's functions, group theory, thermo)",
+    "source_file": "llm-errors-core.md"
+  },
+  {
+    "id": 26,
+    "name": "Coherent state normalization errors",
+    "description": "LLMs produce wrong overlaps and completeness relations for coherent states, especially beyond the standard harmonic oscillator case. For bosonic coherent states |alpha> = exp(-|alpha|^2/2) sum_n (alpha^n / sqrt(n!)) |n>, the overlap <alpha|beta> = exp(-|alpha|^2/2 - |beta|^2/2 + alpha^* beta) is non-orthogonal with a specific exponential form. For spin coherent states |Omega> on S^2 and SU(N) coherent states, the measure, overlap, and resolution of identity all have group-theoretic factors that LLMs routinely get wrong.",
+    "detection_strategy": "Verify coherent state properties step by step: (1) Normalization: <alpha|alpha> = 1. (2) Overlap: |<alpha|beta>|^2 = exp(-|alpha - beta|^2) for bosonic coherent states. (3) Completeness: integral (d^2 alpha / pi) |alpha><alpha| = 1 — the measure is d^2 alpha / pi, not d^2 alpha. (4) For spin-j coherent states: the measure is (2j+1)/(4pi) sin(theta) d(theta) d(phi), and the overlap is <Omega_1|Omega_2> = (cos(theta/2))^{2j} exp(ij(phi_1 - phi_2)) where theta is the angle between the two directions. Verify the resolution of identity integrates to the identity operator by checking matrix elements in the |j,m> basis.",
+    "example": "LLM writes the completeness relation for bosonic coherent states as integral d^2 alpha |alpha><alpha| = 1, missing the factor of 1/pi. The correct relation is integral (d^2 alpha / pi) |alpha><alpha| = 1. This error propagates to wrong partition functions and wrong path integral measures, producing results off by powers of pi.",
+    "domain": "Field theory & advanced (2nd quantization, gauge, topology)",
+    "source_file": "llm-errors-field-theory.md"
+  },
+  {
+    "id": 27,
+    "name": "First vs second quantization confusion",
+    "description": "LLMs write single-particle operators in many-body contexts where second-quantized operators are needed, or vice versa. The single-particle Hamiltonian H = p^2/(2m) + V(r) becomes the many-body operator H = sum_i p_i^2/(2m) + V(r_i) in first quantization (N-particle Hilbert space) or H = integral d^3r psi^dag(r) [-hbar^2 nabla^2/(2m) + V(r)] psi(r) in second quantization (Fock space). The second-quantized form automatically handles particle statistics; the first-quantized form requires explicit (anti)symmetrization. Confusing these gives wrong matrix elements, wrong commutation relations, or wrong particle statistics.",
+    "detection_strategy": "Check which Hilbert space the operator acts on: (1) First quantization: operators act on wavefunctions psi(r_1, ..., r_N). The Hilbert space is L^2(R^{3N}) restricted to the (anti)symmetric subspace. (2) Second quantization: operators are built from creation/annihilation operators psi^dag(r), psi(r) acting on Fock space. Verify: a first-quantized two-body interaction V(r_i - r_j) becomes (1/2) integral d^3r d^3r' psi^dag(r) psi^dag(r') V(r - r') psi(r') psi(r) in second quantization — note the operator ordering (psi(r') before psi(r), not the reverse) and the factor of 1/2. Check that commutation/anticommutation relations are consistent with the chosen quantization.",
+    "example": "LLM writes the Coulomb interaction for electrons as V = sum_{i<j} e^2/|r_i - r_j| (first quantized) but then takes matrix elements using second-quantized states |k_1, k_2> = c^dag_{k_1} c^dag_{k_2} |0> without converting the operator. The matrix element of the first-quantized operator between Fock states requires re-expressing V in second quantization first: V = (1/2) sum_{k,k',q} V_q c^dag_{k+q} c^dag_{k'-q} c_{k'} c_k. Skipping this conversion produces wrong exchange terms.",
+    "domain": "Field theory & advanced (2nd quantization, gauge, topology)",
+    "source_file": "llm-errors-field-theory.md"
+  },
+  {
+    "id": 28,
+    "name": "Angular momentum addition errors for j > 1",
+    "description": "LLMs handle j = 1/2 addition (two spin-1/2 particles -> singlet + triplet) correctly because it is heavily represented in training data, but systematic errors appear for j >= 1 and for coupling three or more angular momenta. Specific failure modes: wrong dimension of the total Hilbert space, wrong number of irreducible representations in the decomposition, wrong Clebsch-Gordan coefficients (see also class 1), and incorrect application of the triangle rule |j_1 - j_2| <= J <= j_1 + j_2. For three+ angular momenta, the coupling order matters (different coupling schemes give different intermediate quantum numbers), and LLMs confuse these.",
+    "detection_strategy": "Verify dimension counting first: dim = product of (2j_i + 1) for all particles. For two angular momenta: j_1 x j_2 decomposes into J = |j_1-j_2|, |j_1-j_2|+1, ..., j_1+j_2, and sum of (2J+1) must equal (2j_1+1)(2j_2+1). For three angular momenta: the total dimension is (2j_1+1)(2j_2+1)(2j_3+1), and the decomposition depends on coupling order. Example: 1 x 1 x 1 = 27 states = J=3 (7) + J=2 (5+5) + J=1 (3+3+3) + J=0 (1) — note the multiplicities (three J=1 representations, not one). For tensor operators of rank k: verify the Wigner-Eckart theorem <j',m'|T^k_q|j,m> = <j,m;k,q|j',m'> <j'||T^k||j> / sqrt(2j'+1). Check the reduced matrix element convention (Racah vs Wigner).",
+    "example": "LLM adds three spin-1 particles and claims 1 x 1 x 1 = 3 + 2 + 1 + 0 (four representations, one each). The correct decomposition is 1 x 1 = 2 + 1 + 0, then (2+1+0) x 1: 2x1 = 3+2+1, 1x1 = 2+1+0, 0x1 = 1. Total: 3 + 2 + 2 + 1 + 1 + 1 + 0 = seven representations with total dimension 7+5+5+3+3+3+1 = 27 = 3^3. The LLM's answer has only 4 representations and dimension 3+2+1+0 which is not even meaningful (J=0 contributes 1 state, not 0).",
+    "domain": "Field theory & advanced (2nd quantization, gauge, topology)",
+    "source_file": "llm-errors-field-theory.md"
+  },
+  {
+    "id": 29,
+    "name": "Wrong Boltzmann Factor / Partition Function Normalization",
+    "description": "LLMs frequently write Z = Σ exp(-E/T) instead of Z = Σ exp(-E/(k_B T)) or Z = Σ exp(-βE) with β = 1/(k_B T). Also common: missing factors of h^N or N! in the classical partition function.",
+    "detection_strategy": "Check dimensions in the exponent — E/T has dimensions of [Energy/Temperature] which is NOT dimensionless. The exponent must be βE = E/(k_B T) which is dimensionless. For classical partition functions, verify the presence of h^{3N} and N! factors.",
+    "example": "Correct canonical partition function: Z = (1/N!) ∫ (d³p d³q / h³)^N exp(-βH). Missing N! gives Gibbs paradox; missing h³ gives wrong dimensions.",
+    "domain": "Field theory & advanced (2nd quantization, gauge, topology)",
+    "source_file": "llm-errors-field-theory.md"
+  },
+  {
+    "id": 30,
+    "name": "Incorrect Path Ordering for Non-Abelian Gauge Fields",
+    "description": "Wilson lines W = exp(ig ∫ A_μ dx^μ) require path ordering P when A_μ are non-Abelian (matrix-valued). LLMs systematically omit the path-ordering symbol P. For Abelian fields (QED), path ordering is trivial and can be omitted.",
+    "detection_strategy": "Check for P (or T for time-ordering) symbol in any exponential of non-Abelian gauge fields. If A_μ ∈ su(N) with N ≥ 2, path ordering is mandatory.",
+    "example": "Correct: W[C] = P exp(ig ∮_C A_μ dx^μ). Incorrect: W[C] = exp(ig ∮_C A_μ dx^μ) (missing P).",
+    "domain": "Field theory & advanced (2nd quantization, gauge, topology)",
+    "source_file": "llm-errors-field-theory.md"
+  },
+  {
+    "id": 31,
+    "name": "Wrong Statistical Mechanics Ensemble",
+    "description": "LLMs conflate microcanonical (fixed E, N, V), canonical (fixed T, N, V), and grand canonical (fixed T, μ, V) ensembles. For large systems the ensembles are equivalent, but for small systems or near phase transitions, the choice matters critically.",
+    "detection_strategy": "Verify which quantities are fixed vs fluctuating. If the calculation fixes T but also fixes E, the ensemble is inconsistent. Check that the appropriate partition function is used (Ω for microcanonical, Z for canonical, Ξ for grand canonical).",
+    "example": "Computing specific heat C_V from the microcanonical ensemble requires S(E) → C_V = (∂²S/∂E²)^{-1}. Computing from the canonical ensemble uses C_V = (⟨E²⟩ - ⟨E⟩²)/(k_B T²). These agree in the thermodynamic limit but differ for finite systems.",
+    "domain": "Field theory & advanced (2nd quantization, gauge, topology)",
+    "source_file": "llm-errors-field-theory.md"
+  },
+  {
+    "id": 32,
+    "name": "Numerical Linear Algebra Errors",
+    "description": "LLMs make systematic errors when setting up or interpreting numerical linear algebra: sorting eigenvalues by magnitude when real part ordering is needed (or vice versa), mishandling degenerate eigenvalue subspaces, neglecting condition numbers when inverting matrices, and confusing matrix exponential exp(M) with element-wise exponential. These errors are especially dangerous because they produce numerical results that look reasonable but are wrong.",
+    "detection_strategy": "Check eigenvalue sorting convention: `numpy.linalg.eigh` returns ascending order by value; `numpy.linalg.eig` returns in arbitrary order. For degenerate subspaces: verify eigenvectors span the correct subspace (check rank). For matrix inversion: compute condition number κ(A) = ‖A‖·‖A⁻¹‖; if κ > 1/ε_machine, the inverse is unreliable. For matrix exponential: use `scipy.linalg.expm(M)`, NOT `numpy.exp(M)` (which is element-wise). Verify exp(M) by checking exp(0) = I and d/dt exp(tM)|_{t=0} = M.",
+    "example": "LLM writes `numpy.exp(H * dt)` to compute time evolution operator instead of `scipy.linalg.expm(-1j * H * dt)`. The element-wise exponential produces a matrix that is not unitary, violating probability conservation. The error is silent — no exception is raised, but all subsequent dynamics are wrong.",
+    "domain": "Field theory & advanced (2nd quantization, gauge, topology)",
+    "source_file": "llm-errors-field-theory.md"
+  },
+  {
+    "id": 33,
+    "name": "Natural Unit Restoration Errors",
+    "description": "When converting results from natural units (ℏ = c = 1) to SI, LLMs frequently restore the wrong powers of ℏ and c, or forget k_B when temperature is involved. The systematic procedure requires identifying each quantity's mass dimension, then using [Energy] = [M][c²], [Length] = [ℏ]/([M][c]), [Time] = [ℏ]/([M][c²]) to restore factors. Errors here produce results off by many orders of magnitude.",
+    "detection_strategy": "Apply the systematic procedure: (1) identify mass dimension [d] of each quantity in natural units, (2) for each quantity Q with mass dimension d, Q_SI = Q_natural × (conversion factor with appropriate powers of ℏ, c, k_B). Verify by checking dimensions of final SI expression. Cross-check numerically: Hawking temperature T_H = 1/(8πM) in natural units → T_H = ℏc³/(8πGMk_B) in SI; for M = M_sun this gives T_H ≈ 6 × 10⁻⁸ K. Compton wavelength: λ = 1/m in natural units → λ = ℏ/(mc) in SI; for electron, λ ≈ 3.86 × 10⁻¹³ m.",
+    "example": "LLM converts the Hawking temperature T_H = 1/(8πM) from natural units by writing T_H = 1/(8πM) × ℏ/k_B, missing the c³/G factors. The correct conversion is T_H = ℏc³/(8πGMk_B). The missing factors change the answer by ~10⁶⁰. Worked example: [T_H]_natural has mass dimension +1. Temperature has SI dimensions of [Θ]. So T_H,SI = T_H,natural × (ℏc²/k_B), but M must also be converted: M_natural = GM_SI/c², giving the full expression.",
+    "domain": "Field theory & advanced (2nd quantization, gauge, topology)",
+    "source_file": "llm-errors-field-theory.md"
+  },
+  {
+    "id": 34,
+    "name": "Regularization Scheme Mixing",
+    "description": "Combining results from dimensional regularization (1/ε poles, μ dependence) with results from hard cutoff regularization (log Λ terms) in the same calculation. The renormalization group equations will be inconsistent because counterterms, beta functions, and anomalous dimensions are scheme-dependent at intermediate stages.",
+    "detection_strategy": "Check that ALL loop integrals in a calculation use the SAME regularization scheme. Verify that counterterms match the scheme used for the bare integrals. Look for mixed notation: 1/ε appearing alongside log(Λ). If combining results from different sources, verify they use the same scheme or convert explicitly.",
+    "example": "LLM computes one-loop self-energy Σ(p) = g²/(16π²) [1/ε - log(p²/μ²)] using dim reg, then computes two-loop vertex Γ(p) = g⁴/(16π²)² [log(Λ²/p²)]² using cutoff. These CANNOT be combined — the renormalization group equations will be inconsistent. Either use dim reg throughout (1/ε poles at both loops) or cutoff throughout (log Λ terms at both loops).",
+    "domain": "Field theory & advanced (2nd quantization, gauge, topology)",
+    "source_file": "llm-errors-field-theory.md"
+  },
+  {
+    "id": 35,
+    "name": "Incorrect Fierz Identity Application",
+    "description": "Misapplying Fierz rearrangement identities for spinor bilinears, especially in dimensions other than 4 or with non-standard Dirac algebra bases. The Fierz identity rewrites (ψ̄₁ Γ_A ψ₂)(ψ̄₃ Γ_B ψ₄) in terms of (ψ̄₁ Γ_C ψ₄)(ψ̄₃ Γ_D ψ₂), but the coefficients depend on the completeness relation for the Dirac algebra basis and include a sign from fermion anticommutation.",
+    "detection_strategy": "When rewriting (ψ̄₁ Γ_A ψ₂)(ψ̄₃ Γ_B ψ₄) in Fierz-rearranged form, verify the coefficients using the completeness relation for the Dirac algebra basis {1, γ^μ, σ^{μν}, γ^μγ^5, γ^5} in 4D. Check the sign from fermion anticommutation when rearranging spinor indices. Contract both sides with test spinor values and compare numerically. In d ≠ 4, the basis and coefficients change — do not use 4D Fierz identities in dimensional regularization without evanescent operator corrections.",
+    "example": "LLM writes the scalar-scalar Fierz identity (ψ̄₁ ψ₂)(ψ̄₃ ψ₄) = -(1/4)(ψ̄₁ ψ₄)(ψ̄₃ ψ₂) - (1/4)(ψ̄₁ γ^μ ψ₄)(ψ̄₃ γ_μ ψ₂) + ... but gets the coefficient of the tensor term wrong or misses the fermion anticommutation sign. The correct 4D identity involves all five basis elements with specific coefficients: -1/4, -1/4, -1/8, +1/4, -1/4 for {1, γ^μ, σ^{μν}, γ^μγ^5, γ^5} respectively.",
+    "domain": "Field theory & advanced (2nd quantization, gauge, topology)",
+    "source_file": "llm-errors-field-theory.md"
+  },
+  {
+    "id": 36,
+    "name": "Effective Potential Sign Errors",
+    "description": "Getting the sign of the one-loop Coleman-Weinberg effective potential wrong, confusing whether quantum corrections stabilize or destabilize the vacuum. The sign depends on the particle type: +1 for bosons, -1 for fermions. The constant C also depends on the particle type and renormalization scheme (C = 3/2 for scalars/fermions in MS-bar, C = 5/6 for gauge bosons).",
+    "detection_strategy": "The one-loop effective potential for a particle with field-dependent mass M(φ) is V_1-loop = ±(1/64π²) M⁴(φ) [log(M²(φ)/μ²) - C], with + for bosons and - for fermions. Verify that fermion loops contribute with opposite sign to boson loops. Check the overall sign by computing V''_eff(φ_min) > 0 for a stable minimum. Count spin/color multiplicities correctly (factor of 4 for a Dirac fermion with one color, factor of 12 for a quark).",
+    "example": "LLM writes V_eff = V_tree - (1/64π²) m_H⁴(φ) [log(m_H²/μ²) - 3/2] with wrong sign for the Higgs boson (a scalar boson should contribute with +). Correct: V_eff = V_tree + (1/64π²) m_H⁴(φ) [log(m_H²/μ²) - 3/2] for the scalar boson, and V_eff includes - (4/64π²) m_t⁴(φ) [log(m_t²/μ²) - 3/2] for the top quark (factor 4 for Dirac spin DOF × N_c color would give 12, not 4 — another common error).",
+    "domain": "Field theory & advanced (2nd quantization, gauge, topology)",
+    "source_file": "llm-errors-field-theory.md"
+  },
+  {
+    "id": 37,
+    "name": "Metric Signature Inconsistency",
+    "description": "LLMs silently switch between the \"mostly minus\" (+−−−) and \"mostly plus\" (−+++) metric signature conventions within a single calculation. The two conventions differ by an overall sign in g_μν, which propagates to signs in the Riemann tensor, the Einstein equation, the stress-energy tensor, the Dirac equation (γ-matrix algebra), and the sign of the kinetic term in the Lagrangian. Mixing conventions within a single derivation produces sign errors that are extremely difficult to trace because each step looks locally correct.",
+    "detection_strategy": "At the start of any GR or QFT calculation, verify which convention is declared, then check consistency at every step: (1) In (+−−−): ds² = dt² - dx² - dy² - dz², p² = E² - p² = m², the Lagrangian kinetic term is +(1/2)(∂_μ φ)(∂^μ φ), and T^{00} > 0 for positive energy density. (2) In (−+++): ds² = -dt² + dx² + dy² + dz², p² = -E² + p² = -m², the Lagrangian kinetic term is -(1/2)(∂_μ φ)(∂^μ φ), and T^{00} < 0 for positive energy density (or the Einstein equation has a flipped sign). Spot check: for a massive particle at rest, p^μ = (m,0,0,0) in (+−−−) gives p² = m² > 0; in (−+++) gives p² = -m² < 0. If p² = +m² appears in a (−+++) calculation, the signature has been mixed.",
+    "example": "LLM starts with the (−+++) metric (common in GR textbooks like MTW) but writes the Klein-Gordon equation as (∂² + m²)φ = 0 instead of (−∂² + m²)φ = 0 = (□ + m²)φ with □ = −∂_t² + ∇². The sign of □ depends on the signature: □ = ∂_μ ∂^μ = +∂_t² - ∇² in (+−−−) but □ = ∂_μ ∂^μ = -∂_t² + ∇² in (−+++). Using the wrong sign flips the relative sign between the mass term and the d'Alembertian, producing tachyonic solutions.",
+    "domain": "Field theory & advanced (2nd quantization, gauge, topology)",
+    "source_file": "llm-errors-field-theory.md"
+  },
+  {
+    "id": 38,
+    "name": "Covariant vs Partial Derivative Confusion",
+    "description": "LLMs replace covariant derivatives ∇_μ with partial derivatives ∂_μ, omitting the Christoffel symbol (Levi-Civita connection) terms Γ^ρ_{μν}. This is correct only for scalars (∇_μ φ = ∂_μ φ) and in flat spacetime. For vectors: ∇_μ V^ν = ∂_μ V^ν + Γ^ν_{μρ} V^ρ. For covectors: ∇_μ V_ν = ∂_μ V_ν - Γ^ρ_{μν} V_ρ. For higher-rank tensors, each index contributes a connection term. In gauge theories, the same error manifests as dropping the gauge connection: D_μ = ∂_μ + igA_μ replaced by ∂_μ alone.",
+    "detection_strategy": "Verify that every derivative acting on a non-scalar quantity includes the appropriate connection terms. Count the number of connection terms: one for each free index on the object being differentiated. Check signs: upper indices get +Γ, lower indices get −Γ. For the covariant divergence of a vector: ∇_μ V^μ = ∂_μ V^μ + Γ^μ_{μρ} V^ρ = (1/√g) ∂_μ(√g V^μ) — verify this identity as a consistency check. Spot check: in Schwarzschild coordinates (t,r,θ,φ), the nonzero Christoffel symbols include Γ^r_{tt} = (GM/r²)(1-2GM/r) and Γ^t_{tr} = GM/(r²(1-2GM/r)). If these connection terms are missing from the geodesic equation, the result reduces to flat-space motion.",
+    "example": "LLM computes the divergence of the stress-energy tensor in curved spacetime as ∂_μ T^{μν} = 0 instead of ∇_μ T^{μν} = ∂_μ T^{μν} + Γ^μ_{μρ} T^{ρν} + Γ^ν_{μρ} T^{μρ} = 0. In Schwarzschild spacetime, the Christoffel terms contribute forces (gravitational acceleration). Dropping them is equivalent to ignoring gravity — the stress-energy is \"conserved\" as if in flat space, producing wrong equations of motion for matter in a gravitational field.",
+    "domain": "Field theory & advanced (2nd quantization, gauge, topology)",
+    "source_file": "llm-errors-field-theory.md"
+  },
+  {
+    "id": 39,
+    "name": "Wick Contraction Miscounting",
+    "description": "When evaluating correlation functions via Wick's theorem, LLMs miss contractions, double-count topologically equivalent contractions, or incorrectly evaluate contractions involving composite operators. For a 2n-point function of free fields, there are (2n-1)!! = (2n)!/(2^n n!) distinct complete contractions. LLMs frequently get this combinatorial factor wrong, especially for n > 3. Contractions involving normal-ordered operators require additional care: fields inside :...: are not contracted with each other.",
+    "detection_strategy": "Count contractions systematically: for <φ(x₁)...φ(x_{2n})>, list all (2n-1)!! pairings. For n=2: (2·2-1)!! = 3 contractions. For n=3: 5!! = 15 contractions. For n=4: 7!! = 105 contractions. Verify symmetry factors for identical vertices: if a diagram has an automorphism of order",
+    "example": "Aut",
+    "domain": "Field theory & advanced (2nd quantization, gauge, topology)",
+    "source_file": "llm-errors-field-theory.md"
+  },
+  {
+    "id": 40,
+    "name": "Scaling Dimension Errors in CFT and RG",
+    "description": "LLMs confuse three related but distinct concepts: engineering/canonical dimension (determined by dimensional analysis in the free theory), anomalous dimension γ (quantum correction from interactions), and full scaling dimension Δ = Δ_free + γ. They also confuse operator dimensions with field dimensions, and frequently misapply dimensional analysis by using the wrong spacetime dimension d. In CFTs, the unitarity bounds Δ ≥ (d-2)/2 for scalars and Δ ≥ d-1 for conserved currents provide hard constraints that LLMs violate.",
+    "detection_strategy": "Verify engineering dimensions first: in d spacetime dimensions, the action S = ∫ d^d x L must be dimensionless (ℏ = 1). This gives [φ] = (d-2)/2 for a free scalar, [ψ] = (d-1)/2 for a free fermion, [A_μ] = (d-2)/2 for a gauge field. Coupling constants: [g] in φ⁴ theory is [g] = 4-d (marginal at d=4). Spot check: in d=4, [φ]=1, [ψ]=3/2, [A_μ]=1, [g_{φ⁴}]=0. In d=3, [φ]=1/2, [g_{φ⁴}]=1 (relevant). Check unitarity bounds: in d=4 CFT, scalar Δ ≥ 1, spin-1 current Δ ≥ 3 (= d-1), stress tensor Δ = d = 4 exactly. If a claimed dimension violates these bounds, the result is wrong.",
+    "example": "LLM computes the anomalous dimension of the φ² operator in 4D φ⁴ theory and reports Δ_{φ²} = 2 + γ_{φ²} but uses γ_{φ²} = -g²/(16π²)² (two-loop formula) when only the one-loop term γ_{φ²} = g/(16π²) × (appropriate group factor) was computed. Or the LLM states that [φ] = 1 in d = 3 (correct value is 1/2), and all subsequent operator dimensions are wrong.",
+    "domain": "Field theory & advanced (2nd quantization, gauge, topology)",
+    "source_file": "llm-errors-field-theory.md"
+  },
+  {
+    "id": 41,
+    "name": "Index (Anti)symmetrization Factor Errors",
+    "description": "LLMs get the normalization conventions for tensor index (anti)symmetrization wrong. The standard convention is T_{(μν)} = (1/2!)(T_{μν} + T_{νμ}) and T_{[μν]} = (1/2!)(T_{μν} - T_{νμ}), with the 1/n! factor for n indices. An alternate convention (used in some GR texts, e.g., MTW) omits the 1/n! factor. LLMs frequently mix these conventions or drop the factor entirely for n > 2 indices. For the Riemann tensor, the pair symmetries R_{abcd} = R_{[ab][cd]} = R_{(ab)(cd)} use the factorial convention, and getting this wrong changes numerical prefactors in curvature identities.",
+    "detection_strategy": "Verify which convention is used by checking a simple case: if the text defines T_{[μν]} = T_{μν} - T_{νμ} (no 1/2), it uses the \"weight\" convention; if T_{[μν]} = (1/2)(T_{μν} - T_{νμ}), it uses the \"normalized\" convention. Be consistent throughout. For 3 indices: T_{[μνρ]} = (1/3!)(T_{μνρ} + cyclic - anti-cyclic) in normalized convention, = (T_{μνρ} + cyclic - anti-cyclic) in weight convention. Check: the first Bianchi identity R_{[abcd]} = 0 involves a sum over 3 indices; with normalized convention this is (1/6) times 6 terms = 0; with weight convention it's the sum of 6 terms = 0. Verify the exterior derivative: dω_{[μ₁...μ_{p+1}]} should give the correct form.",
+    "example": "LLM writes the totally antisymmetric part of the Riemann tensor as R_{[abcd]} = R_{abcd} + R_{acdb} + R_{adbc} - R_{abdc} - R_{adcb} - R_{acbd} and claims this is zero (first Bianchi identity). But the correct normalized antisymmetrization has a factor of 1/4! = 1/24 in front (4 indices). What is actually zero is R_{a[bcd]} = 0, which involves antisymmetrization over only 3 indices (factor 1/3! = 1/6). The LLM has confused R_{[abcd]} (all 4 indices antisymmetrized, which is not generally zero) with R_{a[bcd]} = 0.",
+    "domain": "Field theory & advanced (2nd quantization, gauge, topology)",
+    "source_file": "llm-errors-field-theory.md"
+  },
+  {
+    "id": 42,
+    "name": "Noether Current Errors and Missing Anomalies",
+    "description": "LLMs derive incorrect Noether currents by: (1) forgetting the \"improvement\" terms needed to make the current gauge-invariant or symmetric, (2) confusing the canonical stress-energy tensor T^μν_can (asymmetric, not gauge-invariant) with the Belinfante-Rosenfeld tensor T^μν_BR (symmetric, gauge-invariant), (3) missing quantum anomalies that break classical conservation laws. The most critical anomalies: the axial U(1)_A anomaly (ABJ), the trace anomaly (conformal anomaly), and gauge anomalies that render theories inconsistent.",
+    "detection_strategy": "For Noether currents: verify conservation ∂_μ j^μ = 0 using the equations of motion, not just by construction. For stress-energy: verify T^μν = T^νμ (symmetric) and ∇_μ T^μν = 0. If the canonical tensor is asymmetric, the Belinfante improvement is required: T^μν_BR = T^μν_can + ∂_ρ S^{ρμν} where S^{ρμν} is constructed from the spin current. Spot check: for QED, the ABJ anomaly gives ∂_μ j^μ_5 = (e²/16π²) F_μν F̃^μν = (e²/16π²) ε^{μνρσ} F_{μν} F_{ρσ} /(2), with the coefficient fixed by the triangle diagram (Adler-Bardeen theorem: no higher-order corrections). For gauge anomalies: verify anomaly cancellation by checking Tr[T^a {T^b, T^c}] = 0 summed over all fermion representations. The Standard Model satisfies this: each generation contributes 0 to the gauge anomaly.",
+    "example": "LLM derives the conserved axial current j^μ_5 = ψ̄ γ^μ γ^5 ψ and states ∂_μ j^μ_5 = 0 classically, which is correct. But then uses this conservation law at the quantum level without mentioning the ABJ anomaly ∂_μ j^μ_5 = (e²/16π²) F_μν F̃^μν. This error makes the LLM predict that π⁰ → γγ is forbidden by axial symmetry, when in fact this decay is DRIVEN by the anomaly. The predicted π⁰ lifetime from the anomaly (8.4 × 10⁻¹⁷ s) matches experiment (8.5 × 10⁻¹⁷ s) to within 2%.",
+    "domain": "Field theory & advanced (2nd quantization, gauge, topology)",
+    "source_file": "llm-errors-field-theory.md"
+  },
+  {
+    "id": 43,
+    "name": "Legendre Transform Errors",
+    "description": "LLMs make errors in the Legendre transform from the Lagrangian L(q, q̇) to the Hamiltonian H(q, p), especially for: (1) systems where the relation p = ∂L/∂q̇ cannot be inverted (constrained systems, e.g., gauge theories), (2) relativistic systems where H is not simply T + V, (3) systems with velocity-dependent potentials (e.g., charged particle in EM field). The sign of the Hamiltonian (H = pq̇ - L, not H = L - pq̇) and the correct identification of p are the most common failure points.",
+    "detection_strategy": "Verify the Legendre transform step by step: (1) compute p_i = ∂L/∂q̇_i for all generalized coordinates, (2) check that the Hessian ∂²L/∂q̇_i∂q̇_j is nondegenerate (if degenerate, use Dirac's constraint formalism), (3) solve for q̇_i(q,p), (4) compute H = Σ_i p_i q̇_i - L. Verify: Hamilton's equations q̇_i = ∂H/∂p_i and ṗ_i = -∂H/∂q_i should reproduce the Euler-Lagrange equations. Spot check: for L = (1/2)mq̇² - V(q), p = mq̇, H = p²/(2m) + V(q). For a charged particle in an EM field: L = (1/2)mv² - qφ + (q/c)v·A, p = mv + (q/c)A (NOT mv), and H = (1/2m)(p - (q/c)A)² + qφ.",
+    "example": "LLM writes the Hamiltonian for a charged particle in an EM field as H = (1/2)mv² + qφ (just kinetic + potential), when the correct Hamiltonian is H = (p - qA/c)²/(2m) + qφ. The error arises from using the kinetic momentum mv instead of the canonical momentum p = mv + qA/c. This produces wrong equations of motion — the Lorentz force v × B is completely missing, so the particle ignores the magnetic field.",
+    "domain": "Field theory & advanced (2nd quantization, gauge, topology)",
+    "source_file": "llm-errors-field-theory.md"
+  },
+  {
+    "id": 44,
+    "name": "Spin-Statistics Violations for Composite Particles",
+    "description": "LLMs incorrectly assign Bose or Fermi statistics to composite particles. The rule: a composite of an even number of fermions is a boson; an odd number is a fermion. LLMs frequently get this wrong for: nuclei (e.g., ⁴He is a boson, ³He is a fermion), mesons (quark-antiquark = boson), baryons (three quarks = fermion), Cooper pairs (two fermions = boson), and exotic states. The error propagates to wrong partition functions, wrong condensation behavior, and wrong scattering cross sections.",
+    "detection_strategy": "Count the total number of fermion constituents. Even → boson (integer spin, symmetric wavefunction, Bose-Einstein statistics). Odd → fermion (half-integer spin, antisymmetric wavefunction, Fermi-Dirac statistics). Spot checks: proton = uud (3 quarks) → fermion (spin 1/2) ✓. Pion π⁺ = ud̄ (2 quarks) → boson (spin 0) ✓. ⁴He nucleus = 2p + 2n (4 fermions) → boson → undergoes Bose-Einstein condensation (superfluid ⁴He) ✓. ³He = 2p + n (3 fermions) → fermion → Fermi liquid at low T, only pairs condense ✓. Deuteron = p + n (2 fermions) → boson (spin 1) ✓. Photon = boson (spin 1) — NOT composite but verify the correct statistics are used in blackbody radiation (Planck distribution, not Boltzmann).",
+    "example": "LLM treats ³He as a boson because \"helium atoms are bosons\" (true for ⁴He but not ³He). It then predicts Bose-Einstein condensation of ³He at T_BEC = (2πℏ²/(mk_B))(n/ζ(3/2))^{2/3} ≈ 3 K, when in reality ³He is a fermion and forms a Fermi liquid. The superfluid transition in ³He occurs at T_c ≈ 2.5 mK via Cooper-like pairing (BCS mechanism), three orders of magnitude lower than the BEC prediction.",
+    "domain": "Field theory & advanced (2nd quantization, gauge, topology)",
+    "source_file": "llm-errors-field-theory.md"
+  },
+  {
+    "id": 45,
+    "name": "Topological Term Mishandling",
+    "description": "LLMs mishandle topological terms in quantum field theory: the QCD θ-term L_θ = (θ/32π²) G^a_{μν} G̃^{a μν}, Chern-Simons terms in 3D, the Wess-Zumino-Witten (WZW) term, and topological charges. Common errors: wrong numerical prefactor (the 32π² is specific to SU(N)), wrong sign under parity transformation (topological terms are P-odd and T-odd), confusing the θ-term with the instanton number (related but distinct: the instanton number is integer-valued, θ is a continuous parameter), and missing the 2π periodicity of θ (physics is periodic in θ → θ + 2π because the instanton number is quantized).",
+    "detection_strategy": "Verify prefactors by computing the instanton number n = (1/32π²) ∫ d⁴x G^a_{μν} G̃^{a μν} and checking it is integer for known instanton solutions. For the BPST instanton in SU(2): n = 1 with action S = 8π²/g² — verify both values. Check discrete symmetries: the θ-term violates P and CP but preserves C. Current experimental bound: θ_QCD < 10⁻¹⁰ (from neutron EDM measurements d_n < 1.8 × 10⁻²⁶ e·cm). For Chern-Simons: the level k must be integer for gauge invariance under large gauge transformations. Verify: e^{iS_CS} is gauge-invariant only for integer k.",
+    "example": "LLM writes the QCD θ-term as L_θ = (θ/16π²) Tr[G_{μν} G̃^{μν}], using 16π² instead of 32π². The factor depends on the normalization of the generators: for Tr[T^a T^b] = (1/2)δ^{ab} (standard physics convention), the correct prefactor is 1/(32π²). For Tr[T^a T^b] = δ^{ab} (mathematics convention), it would be 1/(16π²). Mixing conventions changes the instanton number by a factor of 2, making it non-integer for the standard BPST instanton — a clear inconsistency.",
+    "domain": "Field theory & advanced (2nd quantization, gauge, topology)",
+    "source_file": "llm-errors-field-theory.md"
+  },
+  {
+    "id": 46,
+    "name": "Adiabatic vs Sudden Approximation Misapplication",
+    "description": "LLMs confuse the adiabatic and sudden approximations and apply them in the wrong regime. The adiabatic approximation applies when the perturbation changes slowly compared to the system's characteristic frequency: ω_perturbation ≪ ΔE/ℏ (where ΔE is the energy gap). The sudden approximation applies when the perturbation changes fast: ω_perturbation ≫ ΔE/ℏ. In the adiabatic regime, the system follows the instantaneous eigenstate (no transitions). In the sudden regime, the state is unchanged but projected onto the new eigenstates (maximum transitions). Applying the wrong approximation gives qualitatively wrong transition probabilities.",
+    "detection_strategy": "Check the adiabatic parameter: ξ = ℏ",
+    "example": "⟨n",
+    "domain": "Field theory & advanced (2nd quantization, gauge, topology)",
+    "source_file": "llm-errors-field-theory.md"
+  },
+  {
+    "id": 47,
+    "name": "Incorrect Complex Conjugation in Quantum Mechanics",
+    "description": "LLMs mishandle the distinction between ψ and ψ*, particularly in time-dependent perturbation theory, density matrices, and Wigner functions. Manifests as wrong phases in interference terms, incorrect transition probabilities, or non-Hermitian density matrices.",
+    "detection_strategy": "Check that ρ = |ψ⟩⟨ψ| is Hermitian (ρ† = ρ). Verify Tr(ρ) = 1. Check that transition amplitudes satisfy |⟨f|i⟩|² ≥ 0. Verify that interference terms come in conjugate pairs. For density matrices: compute eigenvalues and verify they are real and in [0,1]. For transition probabilities: verify P = |⟨f|U(t)|i⟩|² = ⟨i|U†(t)|f⟩⟨f|U(t)|i⟩ — the conjugation must be on the correct factor.",
+    "example": "Computing a two-level system transition probability. Wrong: P = |c₁|² + |c₂|² + c₁c₂e^{iωt} + c₁c₂e^{-iωt}. Correct: P = |c₁|² + |c₂|² + c₁\\*c₂e^{iωt} + c₁c₂\\*e^{-iωt} (conjugation on correct amplitude in each term). The wrong version produces a non-Hermitian density matrix and incorrect Rabi oscillation amplitudes.",
+    "domain": "Field theory & advanced (2nd quantization, gauge, topology)",
+    "source_file": "llm-errors-field-theory.md"
+  },
+  {
+    "id": 48,
+    "name": "Misapplication of Hellmann-Feynman Theorem",
+    "description": "LLMs apply dE/dλ = ⟨ψ|∂H/∂λ|ψ⟩ without verifying that ψ is an eigenstate of H (exact or variational). In variational calculations, the theorem only holds if all variational parameters are fully optimized. For non-eigenstates or partially optimized wavefunctions, the Pulay force terms (∂⟨ψ|/∂λ)(H-E)|ψ⟩ + h.c. are nonzero and contribute.",
+    "detection_strategy": "Verify the wavefunction satisfies the eigenvalue equation H|ψ⟩ = E|ψ⟩ or that ∂E/∂αᵢ = 0 for all variational parameters αᵢ. Check that ψ depends on λ only through the optimization, not explicitly. If using a truncated basis: verify the Pulay correction is either zero (basis complete with respect to λ variation) or included. For DFT: forces require self-consistent density (all KS equations converged).",
+    "example": "Computing the force on a nucleus in DFT. Wrong: applying HF theorem with a non-self-consistent density. Correct: must use the fully converged self-consistent density where the KS equations are satisfied to the stated tolerance. With an unconverged density, the missing Pulay forces can be comparable to the Hellmann-Feynman forces, producing qualitatively wrong equilibrium geometries.",
+    "domain": "Field theory & advanced (2nd quantization, gauge, topology)",
+    "source_file": "llm-errors-field-theory.md"
+  },
+  {
+    "id": 49,
+    "name": "Incorrect Replica Trick for Disordered Systems",
+    "description": "LLMs apply the replica trick Z^n = exp(n ln Z) → take n→0 limit naively, missing the possibility of replica symmetry breaking (RSB). The naive n→0 limit gives the annealed average ⟨Z⟩ (or the replica-symmetric approximation to the quenched average), not the correct quenched average ⟨ln Z⟩ when RSB occurs.",
+    "detection_strategy": "Check whether the saddle-point solution has replica-symmetric structure. Compute the de Almeida-Thouless stability criterion: the replicon eigenvalue λ_R = 1 - β²J²(1-q)² must be positive for RS stability. If the RS solution is unstable (λ_R < 0), RSB must be considered. Verify: for the SK model, the RS solution becomes unstable below T_AT ≈ 0.586 T_c. Check that the entropy is non-negative — the RS solution gives negative entropy at low T (unphysical), which is cured by RSB.",
+    "example": "Computing the free energy of the SK spin glass model. Wrong: f = -T ln 2 - J²/(4T) (replica-symmetric result, unstable below T_AT). Correct: requires Parisi RSB ansatz with continuous order parameter function q(x) on x ∈ [0,1]. The RS result gives negative entropy at T < 0.46 T_c, which violates the third law of thermodynamics. The Parisi solution gives S ≥ 0 everywhere.",
+    "domain": "Field theory & advanced (2nd quantization, gauge, topology)",
+    "source_file": "llm-errors-field-theory.md"
+  },
+  {
+    "id": 50,
+    "name": "Wrong Zero Mode Treatment in Soliton/Instanton Calculations",
+    "description": "LLMs incorrectly handle translational and rotational zero modes in soliton/instanton calculations. The Jacobian from collective coordinates is often wrong by factors of √(2π), or the zero mode direction is not properly removed from the fluctuation determinant. The number of zero modes must equal the number of broken symmetries (collective coordinates).",
+    "detection_strategy": "Check that the number of zero modes matches the number of collective coordinates (broken symmetries). Verify the Jacobian: J = √(det(∂φ_cl/∂aᵢ · ∂φ_cl/∂aⱼ)) where aᵢ are collective coordinates. For translational zero modes: the norm of the zero mode is √(S₀) where S₀ is the classical action. Check that the fluctuation determinant excludes zero eigenvalues: det'(M) means the determinant with zero eigenvalues removed. Verify: the one-instanton amplitude should scale as exp(-S₀) × (prefactor involving det').",
+    "example": "One-instanton contribution in quantum mechanics with double well. The zero mode from time-translation gives a factor of √(S₀/(2π)) × T, where S₀ is the instanton action and T is the Euclidean time interval. Missing the √(S₀/(2π)) factor is common. For the double-well potential V = λ(x² - a²)², S₀ = 4a³√(2mλ)/3, and the tunneling amplitude per unit time is (S₀/(2π))^{1/2} × (det'/det₀)^{-1/2} × exp(-S₀). Wrong zero mode treatment changes the prefactor, giving wrong vacuum energy splitting ΔE.",
+    "domain": "Field theory & advanced (2nd quantization, gauge, topology)",
+    "source_file": "llm-errors-field-theory.md"
+  },
+  {
+    "id": 51,
+    "name": "Incorrect Hubbard-Stratonovich Channel Selection",
+    "description": "Beyond the sign error in class 22, LLMs often choose the wrong decoupling channel entirely. A four-fermion interaction can be decoupled in density, spin, or pairing channels, each giving a different mean-field theory. The correct channel depends on which instability dominates, determined by the most divergent susceptibility. Different channels give qualitatively different phase diagrams and ordered states.",
+    "detection_strategy": "Before decoupling, compute or estimate susceptibilities in all possible channels. The correct HS field corresponds to the channel with the largest (most divergent) susceptibility. Verify that the decoupled action's saddle point recovers the expected ordered state. For the Hubbard model: compute the Stoner criterion (ferromagnetic), nesting-driven susceptibility (antiferromagnetic/CDW), and pairing susceptibility (superconducting). Check that the selected channel reproduces known results in limiting cases (e.g., half-filling Hubbard → AFM at large U).",
+    "example": "Hubbard model at half-filling with U > 0. Wrong: decoupling in the charge channel (predicts charge density wave). Correct: decoupling in the spin channel (predicts antiferromagnetic order), since the staggered spin susceptibility diverges at the Néel temperature while the charge susceptibility remains finite. At half-filling with perfect nesting, the staggered susceptibility χ_AF ~ ln²(W/T) diverges faster than the uniform charge susceptibility χ_c ~ ln(W/T). Choosing the wrong channel gives a qualitatively wrong phase diagram.",
+    "domain": "Field theory & advanced (2nd quantization, gauge, topology)",
+    "source_file": "llm-errors-field-theory.md"
+  },
+  {
+    "id": 52,
+    "name": "Constraint violation in numerical relativity",
+    "description": "LLMs generate initial data that violates the Hamiltonian and momentum constraints of GR. Free-evolution codes amplify constraint violations exponentially.",
+    "detection_strategy": "Monitor Hamiltonian constraint H = R + K² - K_ij K^ij - 16πρ = 0 at every timestep. If",
+    "example": "H",
+    "domain": "Extended (numerical relativity, chemistry, plasma, computing)",
+    "source_file": "llm-errors-extended.md"
+  },
+  {
+    "id": 53,
+    "name": "Wrong stellar structure equation",
+    "description": "LLMs confuse the Tolman-Oppenheimer-Volkoff (TOV) equation (relativistic) with the Lane-Emden equation (Newtonian). Using Newtonian hydrostatic equilibrium for neutron stars underestimates the maximum mass by ~30%.",
+    "detection_strategy": "For compact objects (M/R > 0.1 in geometric units): must use TOV, not Newtonian. Check: does dp/dr include the (1 + p/ρc²)(1 + 4πr³p/(Mc²))(1 - 2GM/(rc²))⁻¹ relativistic corrections? Verify M_max against known values: ~2.0-2.3 M_sun for realistic EOS.",
+    "example": "LLM uses dp/dr = -GMρ/r² for a neutron star calculation. Correct TOV: dp/dr = -G(ρ + p/c²)(M + 4πr³p/c²) / [r(r - 2GM/c²)]. Missing GR corrections give M_max ≈ 3.2 M_sun (Newtonian) vs ~2.1 M_sun (TOV).",
+    "domain": "Extended (numerical relativity, chemistry, plasma, computing)",
+    "source_file": "llm-errors-extended.md"
+  },
+  {
+    "id": 54,
+    "name": "Basis set superposition error (BSSE)",
+    "description": "In quantum chemistry, LLMs ignore BSSE when computing interaction energies with finite basis sets. The counterpoise correction is mandatory for binding energies with atom-centered bases.",
+    "detection_strategy": "Apply Boys-Bernardi counterpoise correction: ΔE_CP = E_AB(AB) - E_A(AB) - E_B(AB), where (AB) denotes the full dimer basis. Compare uncorrected vs corrected binding energy — BSSE can be 20-50% of the interaction energy for small basis sets.",
+    "example": "Computing H₂O dimer binding energy with 6-31G*: uncorrected ΔE = -7.2 kcal/mol, CP-corrected ΔE = -4.8 kcal/mol, experimental = -5.0 kcal/mol. The uncorrected result overestimates binding by 44%.",
+    "domain": "Extended (numerical relativity, chemistry, plasma, computing)",
+    "source_file": "llm-errors-extended.md"
+  },
+  {
+    "id": 55,
+    "name": "Wrong exchange-correlation functional regime",
+    "description": "LLMs apply LDA or GGA functionals to strongly correlated systems where they qualitatively fail (Mott insulators, transition metal oxides). Or use hybrid functionals for metals where they produce unphysical gaps.",
+    "detection_strategy": "Check if the system is strongly correlated: U/t > 1 for Hubbard model, bandwidth < Hubbard U for transition metal oxides. If yes: DFT+U, DMFT, or wavefunction methods required. LDA/GGA predict metals for known insulators (FeO, NiO, La₂CuO₄).",
+    "example": "LLM computes band structure of NiO with PBE and reports a metal. NiO is a well-known charge-transfer insulator with gap ~4 eV. PBE gives no gap. DFT+U with U_eff ≈ 5 eV reproduces the experimental gap.",
+    "domain": "Extended (numerical relativity, chemistry, plasma, computing)",
+    "source_file": "llm-errors-extended.md"
+  },
+  {
+    "id": 56,
+    "name": "Plasma instability criterion errors",
+    "description": "LLMs apply wrong stability criteria for plasma modes: confusing Rayleigh-Taylor (heavy fluid on top of light), Kelvin-Helmholtz (velocity shear), and kink/sausage (MHD column) instabilities. Growth rates off by factors involving Alfvén speed, sound speed, or density contrast.",
+    "detection_strategy": "Verify the instability criterion matches the physical geometry. Rayleigh-Taylor: growth rate γ² = gk(ρ_heavy - ρ_light)/(ρ_heavy + ρ_light) — requires density gradient opposed to gravity. Kelvin-Helmholtz: γ = k",
+    "example": "ΔV",
+    "domain": "Extended (numerical relativity, chemistry, plasma, computing)",
+    "source_file": "llm-errors-extended.md"
+  },
+  {
+    "id": 57,
+    "name": "Reynolds number regime confusion",
+    "description": "LLMs apply laminar flow solutions (Stokes, Poiseuille) in turbulent regimes or vice versa. The transition occurs at Re ~ 10³-10⁴ depending on geometry. Drag coefficients, heat transfer correlations, and mixing rates differ by orders of magnitude.",
+    "detection_strategy": "Compute Re = ρVL/μ for the problem. Re < 1: Stokes (creeping) flow. Re ~ 1-2300 (pipe): laminar. Re > 4000 (pipe): fully turbulent. 2300-4000: transitional. Verify that the flow solution used matches the regime. For turbulent flow: must use RANS, LES, or DNS — not analytical laminar solutions.",
+    "example": "LLM computes drag on a sphere at Re = 10⁵ using Stokes' law F_D = 6πμRV. Stokes' law is valid only for Re ≪ 1. At Re = 10⁵, the drag coefficient C_D ≈ 0.4 (turbulent), giving F_D ≈ 0.2 ρV²πR² — approximately 10⁴× larger than Stokes' prediction.",
+    "domain": "Extended (numerical relativity, chemistry, plasma, computing)",
+    "source_file": "llm-errors-extended.md"
+  },
+  {
+    "id": 58,
+    "name": "Entanglement entropy vs thermodynamic entropy",
+    "description": "LLMs confuse von Neumann entanglement entropy S_E = -Tr(ρ_A ln ρ_A) (quantum correlations between subsystems) with thermodynamic entropy S = -k_B Tr(ρ ln ρ) (thermal disorder). At T=0, S_thermo = 0 but S_entanglement can be large. At finite T, total entropy includes both contributions.",
+    "detection_strategy": "Check the context: ground-state properties → entanglement entropy; thermal equilibrium → thermodynamic entropy. For a 1D gapped system: S_E ~ constant (area law). For a 1D critical system: S_E ~ (c/3) ln(L/a) where c is central charge. For thermal: S_thermo ~ volume. If S scales with volume at T=0, something is wrong.",
+    "example": "LLM computes \"entropy\" of a 1D Heisenberg chain at T=0 and reports S ~ L (extensive). At T=0, thermodynamic entropy is zero. The entanglement entropy of a half-chain scales as S_E ~ (1/3)ln(L) for the critical Heisenberg chain (c=1 CFT). Confusing the two gives a result wrong by a factor of L/ln(L).",
+    "domain": "Extended (numerical relativity, chemistry, plasma, computing)",
+    "source_file": "llm-errors-extended.md"
+  },
+  {
+    "id": 59,
+    "name": "Wrong quantum circuit depth/gate count",
+    "description": "LLMs undercount or overcount quantum gates needed for a unitary operation. Common errors: ignoring ancilla qubits, miscounting Toffoli decomposition into 1- and 2-qubit gates, wrong CNOT count for state preparation, confusing logical and physical gate counts in error-corrected circuits.",
+    "detection_strategy": "Verify gate count against known results: Toffoli = 6 CNOTs + single-qubit gates. n-qubit Toffoli with (n-2) ancillas = O(n) CNOTs. QFT on n qubits = n(n-1)/2 controlled-rotations + n Hadamards. Check that circuit depth ≤ gate count, and that parallelizable gates are correctly accounted for in depth.",
+    "example": "LLM claims QFT on 10 qubits requires 10 gates. Correct: 10 Hadamards + 45 controlled-phase gates = 55 gates total, depth O(n) with parallelization.",
+    "domain": "Extended (numerical relativity, chemistry, plasma, computing)",
+    "source_file": "llm-errors-extended.md"
+  },
+  {
+    "id": 60,
+    "name": "Coarse-graining artifacts in biophysics",
+    "description": "LLMs apply all-atom force fields to coarse-grained models or vice versa, producing wrong energy scales. CG models (MARTINI, oxDNA) have different units, temperature dependence, and interaction ranges than all-atom (AMBER, CHARMM).",
+    "detection_strategy": "Check the energy scale: all-atom force fields use kcal/mol or kJ/mol per atom; CG models use k_BT units per bead. MARTINI water bead represents 4 water molecules — interaction energies are ~4× larger per bead. Verify temperature: MARTINI is parameterized at T=300K; using it at T=200K without reparameterization gives wrong phase behavior.",
+    "example": "LLM uses MARTINI lipid parameters in an all-atom simulation. MARTINI LJ parameters (ε ~ 2-5 kJ/mol per bead, σ ~ 0.47 nm) are for coarse-grained beads, not individual atoms. Using them for atoms produces binding energies ~4× too large and collapses the structure.",
+    "domain": "Extended (numerical relativity, chemistry, plasma, computing)",
+    "source_file": "llm-errors-extended.md"
+  },
+  {
+    "id": 61,
+    "name": "Gauge-fixing artifact confusion",
+    "description": "LLMs treat gauge-dependent quantities as physical observables. In QED/QCD, the gluon propagator, quark propagator, and ghost propagator are gauge-dependent — only gauge-invariant quantities (S-matrix elements, Wilson loops, hadron masses) are physical.",
+    "detection_strategy": "Check if the computed quantity changes under gauge transformation. If it does, it is NOT physical and cannot be compared to experiment. Physical observables: cross sections, decay rates, mass spectra, thermodynamic quantities. Gauge-dependent: propagators, off-shell Green's functions, Faddeev-Popov ghost correlators. For lattice: verify that results are averaged over gauge orbits (gauge fixing is for propagator studies only).",
+    "example": "LLM computes the gluon propagator D(q²) in Landau gauge and compares it to a physical scattering cross section. The propagator is gauge-dependent — it differs in Coulomb, Landau, and axial gauges. Only after forming a gauge-invariant combination (e.g., through LSZ reduction to an S-matrix element) can comparison with experiment be made.",
+    "domain": "Extended (numerical relativity, chemistry, plasma, computing)",
+    "source_file": "llm-errors-extended.md"
+  },
+  {
+    "id": 62,
+    "name": "Missing finite-size effects",
+    "description": "LLMs extrapolate finite-system results to the thermodynamic limit without proper finite-size scaling analysis. Near phase transitions, correlation length ξ may exceed system size L, making results dominated by finite-size effects.",
+    "detection_strategy": "Check ξ/L ratio: if ξ/L > 0.1, finite-size effects are significant. Apply finite-size scaling: for a second-order transition, observables scale as f(L^{1/ν}(T-T_c)). Compute the same quantity at 3+ system sizes and extrapolate using the known scaling form. For first-order transitions: watch for metastability (hysteresis in L-dependence).",
+    "example": "LLM reports T_c of the 2D Ising model from a 10×10 simulation as T_c = 2.35 J/k_B. The exact value is T_c = 2/(ln(1+√2)) ≈ 2.269 J/k_B. The shift ΔT_c ~ L^{-1/ν} ≈ 0.1 for L=10, ν=1. Without finite-size scaling extrapolation, the result is ~4% off.",
+    "domain": "Extended (numerical relativity, chemistry, plasma, computing)",
+    "source_file": "llm-errors-extended.md"
+  },
+  {
+    "id": 63,
+    "name": "Gravitational wave template mismatch",
+    "description": "LLMs use wrong post-Newtonian (PN) order for GW waveform templates, or confuse restricted PN (amplitude corrections only) with full PN (amplitude + phase). Phase accuracy is critical: a mismatch of ~1 radian over thousands of cycles causes template mismatch.",
+    "detection_strategy": "Check PN order: 0PN (Newtonian quadrupole), 1PN (first relativistic correction), 2PN, 3.5PN (current state of art for inspiral). Verify phase evolution: Φ(t) accumulates O(10⁴) cycles for binary neutron stars in LIGO band — need phase accurate to O(10⁻⁴) radians. For merger: PN breaks down, need numerical relativity waveforms.",
+    "example": "LLM uses 1PN waveform template for a binary neutron star search. At 1PN, the phase error over 10⁴ cycles is O(10) radians — the template is useless for matched filtering. LIGO analyses use 3.5PN (or EOB/NR) templates where phase error is < 1 radian.",
+    "domain": "Extended (numerical relativity, chemistry, plasma, computing)",
+    "source_file": "llm-errors-extended.md"
+  },
+  {
+    "id": 64,
+    "name": "Optical depth / radiative transfer confusion",
+    "description": "LLMs confuse optical depth τ (dimensionless), opacity κ (cm²/g), and absorption coefficient α (1/cm). Getting the relationship τ = ∫ α ds = ∫ κρ ds wrong produces transmission factors e^{-τ} that are off by orders of magnitude.",
+    "detection_strategy": "Verify dimensions: τ is dimensionless, κ has dimensions [length²/mass], α has dimensions [1/length]. Check τ = κρL for uniform medium. For τ ≪ 1: optically thin (all photons escape). For τ ≫ 1: optically thick (diffusion regime). The transition τ ~ 1 is critical — verify which regime the calculation is in.",
+    "example": "LLM computes photosphere of a star using τ = κ/ρ instead of τ = κρL. Since κ/ρ has dimensions [length²/mass²] × [mass/length³] = [1/length], this has wrong dimensions and gives nonsensical optical depth.",
+    "domain": "Extended (numerical relativity, chemistry, plasma, computing)",
+    "source_file": "llm-errors-extended.md"
+  },
+  {
+    "id": 65,
+    "name": "Wrong dispersion relation for waves in media",
+    "description": "LLMs confuse vacuum dispersion (ω = ck) with dispersion in plasmas (ω² = ω_p² + c²k²), solids (phonon dispersion), or metamaterials (negative group velocity). Using wrong dispersion gives wrong group velocity, wrong phase velocity, and wrong energy transport.",
+    "detection_strategy": "Verify the dispersion relation matches the medium: vacuum (linear), plasma (gapped), cold plasma with B-field (Appleton-Hartree), acoustic branch (ω ~ v_s k at small k), optical branch (ω → ω_0 at k=0). Check group velocity v_g = dω/dk: must be ≤ c for relativistic systems. Check that energy velocity equals group velocity in non-dissipative media.",
+    "example": "LLM uses ω = ck for electromagnetic wave in a plasma below the plasma frequency ω_p. For ω < ω_p, the wave is evanescent (k is imaginary) — it cannot propagate. Using ω = ck predicts propagation at all frequencies, missing the plasma cutoff entirely.",
+    "domain": "Extended (numerical relativity, chemistry, plasma, computing)",
+    "source_file": "llm-errors-extended.md"
+  },
+  {
+    "id": 66,
+    "name": "Semiclassical approximation beyond validity",
+    "description": "LLMs apply WKB/semiclassical methods in classically forbidden regions without proper connection formulas, or use semiclassical approximation when ℏ corrections are O(1). The Maslov index (phase correction at turning points) is frequently wrong.",
+    "detection_strategy": "Check the WKB validity condition:",
+    "example": "dλ/dx",
+    "domain": "Extended (numerical relativity, chemistry, plasma, computing)",
+    "source_file": "llm-errors-extended.md"
+  },
+  {
+    "id": 67,
+    "name": "Adiabatic elimination errors in open quantum systems",
+    "description": "LLMs incorrectly eliminate fast degrees of freedom from master equations, producing wrong effective dynamics for the slow subsystem. The adiabatic elimination requires timescale separation AND correct treatment of the fast-subsystem steady state.",
+    "detection_strategy": "Verify timescale separation: the decay rate of the fast subsystem Γ_fast must satisfy Γ_fast ≫ all coupling rates and slow-subsystem frequencies. Check that the eliminated steady state is correct: for a cavity mode at zero temperature, the steady state is the vacuum",
+    "example": "0⟩, not a thermal state. Verify that the effective master equation preserves trace and positivity (Lindblad form).",
+    "domain": "Extended (numerical relativity, chemistry, plasma, computing)",
+    "source_file": "llm-errors-extended.md"
+  },
+  {
+    "id": 68,
+    "name": "Incorrect Kramers-Kronig relations",
+    "description": "LLMs write wrong KK relations, confuse the real and imaginary parts, or apply KK to functions that don't satisfy the necessary analyticity conditions. The KK relations connect Re[χ(ω)] and Im[χ(ω)] for any causal linear response function.",
+    "detection_strategy": "Verify the correct KK pair: Re[χ(ω)] = (1/π) P∫ Im[χ(ω')]/(ω'-ω) dω', and Im[χ(ω)] = -(1/π) P∫ Re[χ(ω')]/(ω'-ω) dω'. Check the sign. Verify that the function satisfies the prerequisite: χ(ω) → 0 as",
+    "example": "ω",
+    "domain": "Extended (numerical relativity, chemistry, plasma, computing)",
+    "source_file": "llm-errors-extended.md"
+  },
+  {
+    "id": 69,
+    "name": "Molecular symmetry group misidentification",
+    "description": "LLMs assign wrong point groups to molecules, leading to wrong selection rules, wrong orbital degeneracies, and wrong vibrational mode counting. Common errors: confusing C_nv with D_nh, missing improper rotation axes, wrong determination of principal axis.",
+    "detection_strategy": "Apply the systematic group identification algorithm: (1) linear? → C_∞v or D_∞h. (2) cubic/icosahedral? → T_d, O_h, I_h. (3) find principal axis C_n. (4) n C₂ ⊥ to C_n? → D groups. (5) σ_h? → C_nh/D_nh. (6) nσ_v? → C_nv/D_nd. Verify with mode counting: Γ_tot = 3N modes, subtract Γ_trans + Γ_rot to get Γ_vib.",
+    "example": "LLM identifies NH₃ as D_3h (planar). NH₃ is pyramidal with C_3v symmetry. D_3h would predict the molecule is planar (like BF₃), giving wrong number of IR-active modes (D_3h: 2 IR-active; C_3v: 4 IR-active) and missing the umbrella inversion mode.",
+    "domain": "Extended (numerical relativity, chemistry, plasma, computing)",
+    "source_file": "llm-errors-extended.md"
+  },
+  {
+    "id": 70,
+    "name": "Wrong Landau level structure",
+    "description": "LLMs get Landau level energies wrong for systems beyond the simplest 2DEG case. For Dirac fermions (graphene): E_n = ±v_F√(2eℏBn), NOT the non-relativistic E_n = ℏω_c(n+1/2). The n=0 level has special properties (half-filled, shared between electrons and holes). Spin, valley, and layer degeneracies multiply the number of states per level.",
+    "detection_strategy": "Check the dispersion relation first: parabolic (non-relativistic, E = p²/2m) → equally spaced Landau levels. Linear (Dirac, E = v_F p) → √n-spaced levels. Verify degeneracy per level: N_φ = eB/(ℏ) × Area / (2π) for each spin/valley. For graphene: 4-fold degeneracy (spin × valley). For bilayer graphene: 8-fold at n=0 (extra layer degeneracy). Count the zero-mode: non-relativistic has E₀ = ℏω_c/2 > 0; Dirac has E₀ = 0 (at charge neutrality).",
+    "example": "LLM computes quantum Hall plateaus for graphene using non-relativistic Landau levels. This gives σ_xy = ν(e²/h) with ν = 1,2,3,... Wrong: graphene has σ_xy = 4(n+1/2)(e²/h) with ν = ±2, ±6, ±10,... due to the Dirac spectrum and 4-fold degeneracy. The half-integer shift is the hallmark of Dirac fermions.",
+    "domain": "Extended (numerical relativity, chemistry, plasma, computing)",
+    "source_file": "llm-errors-extended.md"
+  },
+  {
+    "id": 71,
+    "name": "Ignoring Berry phase / geometric phase",
+    "description": "LLMs omit the Berry phase in adiabatic evolution, band structure (Bloch electrons), and molecular dynamics (Born-Oppenheimer). The Berry phase is geometric (depends on the path in parameter space, not speed) and can produce measurable effects: Aharonov-Bohm, molecular conical intersections, anomalous Hall effect, topological insulators.",
+    "detection_strategy": "Check if the Hamiltonian has parameter-dependent degeneracies or near-degeneracies — these produce non-trivial Berry phase. For band theory: compute Berry connection A_n(k) = i⟨u_nk",
+    "example": "∇_k",
+    "domain": "Extended (numerical relativity, chemistry, plasma, computing)",
+    "source_file": "llm-errors-extended.md"
+  },
+  {
+    "id": 72,
+    "name": "Gauge mode leakage in numerical relativity",
+    "description": "Free-evolution NR codes (BSSN, generalized harmonic) have gauge degrees of freedom that can grow unphysically if gauge conditions are poorly chosen. LLMs confuse physical gravitational waves with gauge oscillations in the extracted waveform.",
+    "detection_strategy": "Monitor gauge constraint G^i = Γ̃^i - Γ̃^i_computed. If",
+    "example": "G^i",
+    "domain": "Extended (numerical relativity, chemistry, plasma, computing)",
+    "source_file": "llm-errors-extended.md"
+  },
+  {
+    "id": 73,
+    "name": "CFL condition violation",
+    "description": "LLMs set timestep Δt without checking the Courant-Friedrichs-Lewy condition Δt ≤ C·Δx/v_max. For multi-physics simulations, v_max may be light speed (GRMHD), Alfvén speed (MHD), or sound speed (hydro).",
+    "detection_strategy": "Compute CFL number ν = v_max·Δt/Δx. Must satisfy ν ≤ 1 for explicit methods (typically ν ≤ 0.3-0.5 for safety). For adaptive mesh: check on finest grid. For implicit methods: CFL affects accuracy, not stability.",
+    "example": "LLM runs relativistic MHD with Δt chosen for fluid speed, ignoring Alfvén speed v_A = B/√(4πρ). In strongly magnetized regions (β ≪ 1), v_A ≫ v_sound, and the simulation blows up after a few timesteps.",
+    "domain": "Extended (numerical relativity, chemistry, plasma, computing)",
+    "source_file": "llm-errors-extended.md"
+  },
+  {
+    "id": 74,
+    "name": "Correlation-exchange double counting in DFT+U",
+    "description": "Adding Hubbard U to DFT without the double-counting correction (FLL or AMF) causes exchange-correlation energy to be counted twice for correlated orbitals, producing systematically wrong total energies and magnetic moments.",
+    "detection_strategy": "Verify double-counting term E_dc is included. FLL: E_dc = U·N(N-1)/2 - J·[N↑(N↑-1)+N↓(N↓-1)]/2. Check: DFT+U must reduce to standard DFT when U=0. Compare magnetic moments with experiment.",
+    "example": "LLM adds U=5 eV to PBE for NiO without double counting. Total energy increases ~50 eV/formula unit (unphysical). With FLL correction, the effect is ~5 eV. Wrong band gap: 8 eV instead of experimental 4 eV.",
+    "domain": "Extended (numerical relativity, chemistry, plasma, computing)",
+    "source_file": "llm-errors-extended.md"
+  },
+  {
+    "id": 75,
+    "name": "Broken spin symmetry artifacts",
+    "description": "LLMs use unrestricted HF/DFT for singlet states, producing ⟨S²⟩ ≠ S(S+1) (spin contamination). The broken-symmetry solution has lower energy but wrong spin properties and wrong singlet-triplet gaps.",
+    "detection_strategy": "Compute ⟨S²⟩: for singlet, should be 0. Contamination > 10% indicates significant artifact. Apply Yamaguchi formula J = (E_BS - E_HS)/(⟨S²⟩_HS - ⟨S²⟩_BS) to correct magnetic coupling constants. For severe contamination: use CASSCF or spin-projected methods.",
+    "example": "LLM computes singlet-triplet gap of a biradical with UB3LYP. \"Singlet\" has ⟨S²⟩ = 0.95 (should be 0). Gap is 5 kcal/mol uncorrected, 8 kcal/mol after spin projection — a 60% error.",
+    "domain": "Extended (numerical relativity, chemistry, plasma, computing)",
+    "source_file": "llm-errors-extended.md"
+  },
+  {
+    "id": 76,
+    "name": "Debye length resolution failure",
+    "description": "In PIC or fluid plasma simulations, grid spacing Δx > λ_D produces spurious numerical heating that drives the plasma to unphysical temperatures.",
+    "detection_strategy": "Compute λ_D = √(ε₀k_BT/(n_e·e²)) and verify Δx ≤ λ_D. For PIC: also check N_D = n_e·(4π/3)·λ_D³ ≫ 1. Monitor temperature: secular growth without energy input = numerical heating.",
+    "example": "LLM simulates tokamak edge plasma (T_e=10 eV, n_e=10¹⁹ m⁻³) with Δx = 1 mm. Debye length is 7.4 μm — grid is 135× too coarse. Plasma numerically heats from 10 eV to >100 eV within microseconds.",
+    "domain": "Extended (numerical relativity, chemistry, plasma, computing)",
+    "source_file": "llm-errors-extended.md"
+  },
+  {
+    "id": 77,
+    "name": "Kinetic vs fluid regime mismatch",
+    "description": "LLMs apply MHD to kinetic-scale phenomena (Landau damping, kinetic reconnection) or kinetic equations to fluid-scale problems. Transition occurs at ion Larmor radius ρ_i or ion inertial length d_i.",
+    "detection_strategy": "If phenomenon scale L ≫ ρ_i, d_i: MHD is appropriate. If L ~ ρ_i: need gyrokinetics. Check: Landau damping has no fluid analogue. MHD reconnection rate (Sweet-Parker ~ S^{-1/2}) vs kinetic (~ 0.1 v_A) differ by orders of magnitude at large Lundquist number S.",
+    "example": "LLM uses Sweet-Parker model for solar corona reconnection: timescale ~ 10⁷ s. Observations: ~ 10² s. Factor-of-10⁵ error because kinetic fast reconnection rate ~ 0.1 v_A is independent of resistivity.",
+    "domain": "Extended (numerical relativity, chemistry, plasma, computing)",
+    "source_file": "llm-errors-extended.md"
+  },
+  {
+    "id": 78,
+    "name": "Numerical diffusion in advection",
+    "description": "Low-order schemes (first-order upwind, Lax-Friedrichs) add diffusion ~ v·Δx/2 that dominates physical diffusion for sharp features. WENO or PPM schemes needed for contact discontinuities and turbulence.",
+    "detection_strategy": "Compute numerical Peclet number Pe_num = v·Δx/D_physical. If Pe_num ≫ 1, numerical diffusion dominates. Run at 2× and 4× resolution: if sharp features broaden, numerical diffusion is the cause.",
+    "example": "First-order upwind advects a sharp front: after t=1, front spreads to width √(v·Δx·t/2). With WENO5 on the same grid, the front is 1-2 cells wide vs 7 cells. The scheme has smeared a discontinuity into a diffuse transition.",
+    "domain": "Extended (numerical relativity, chemistry, plasma, computing)",
+    "source_file": "llm-errors-extended.md"
+  },
+  {
+    "id": 79,
+    "name": "Turbulence model extrapolation",
+    "description": "RANS models (k-ε, k-ω, SA) applied outside calibration regime. k-ε fails for separated flows, rotating flows, and strongly 3D flows. Wrong model gives drag off by 50% and misses flow separation.",
+    "detection_strategy": "Check model assumptions: k-ε assumes isotropic turbulence (wrong for separation, swirl, jet impingement). For separated flows: use k-ω SST. For reattachment: LES or DES needed. Verify against DNS or experiment at matching Re.",
+    "example": "k-ε predicts backward-facing step reattachment at x_R/H ≈ 5.5. Experimental: x_R/H ≈ 7.0 (27% error). k-ω SST gives 6.5 (7% error). k-ε overestimates turbulent mixing in separated shear layer.",
+    "domain": "Extended (numerical relativity, chemistry, plasma, computing)",
+    "source_file": "llm-errors-extended.md"
+  },
+  {
+    "id": 80,
+    "name": "Implicit solvent artifacts in biomolecular simulation",
+    "description": "Implicit solvent (GB, PB) used where explicit water is essential: protein folding near interfaces, ion channel selectivity, hydration shell dynamics, entropy-driven binding. Misses specific water-mediated H-bonds and hydrophobic dewetting.",
+    "detection_strategy": "Compare observables between implicit and explicit solvent: solvation free energies (should agree to ~1 kcal/mol for small molecules), g(r) (implicit has no water peaks), binding ΔH vs TΔS (implicit merges them). Red flag: result depends on dielectric boundary choice.",
+    "example": "GB/SA gives drug binding ΔG = -12 kcal/mol. Explicit solvent TI gives -8 kcal/mol (exp: -7.5). 4 kcal/mol error from missing water reorganization entropy which disfavors binding.",
+    "domain": "Extended (numerical relativity, chemistry, plasma, computing)",
+    "source_file": "llm-errors-extended.md"
+  },
+  {
+    "id": 81,
+    "name": "Force field transferability errors",
+    "description": "Force fields applied outside parameterization domain: AMBER/CHARMM for inorganics, OPLS for ionic liquids, ReaxFF for non-reactive systems. Each force field covers specific chemical space — extrapolation gives unreliable energies and geometries.",
+    "detection_strategy": "Check force field documentation for intended chemistry. Compare key structural parameters (bonds, angles) with experiment or QM. Compute solvation free energies for representative small molecules. Red flag: bond length deviation > 0.05 Å or angle > 5° from QM reference.",
+    "example": "LLM simulates MOF using AMBER (parameterized for proteins). Zn-O coordination wrong: AMBER gives octahedral Zn at 2.4 Å (too long), experimental MOF has tetrahedral Zn at 1.95 Å. Wrong geometry → wrong pore sizes → wrong gas adsorption.",
+    "domain": "Extended (numerical relativity, chemistry, plasma, computing)",
+    "source_file": "llm-errors-extended.md"
+  },
+  {
+    "id": 82,
+    "name": "Wrong nuclear shell model magic numbers",
+    "description": "LLMs confuse or misapply nuclear magic numbers (2, 8, 20, 28, 50, 82, 126), especially for exotic nuclei far from stability where magic numbers shift (e.g., N=16 and N=32 for neutron-rich isotopes). They apply spherical shell model predictions to deformed nuclei or use wrong spin-orbit splitting.",
+    "detection_strategy": "Verify magic numbers against experimental data: check first excited state energy E(2+) — magic nuclei have E(2+) > 1 MeV, while deformed nuclei have E(2+) ~ 50-200 keV. Check B(E2) transition rates: magic nuclei have B(E2) << Weisskopf estimate; deformed have B(E2) >> Weisskopf. For exotic nuclei: consult NUBASE/AME mass tables for shell closure signatures (two-neutron separation energies S_2n show kinks at magic numbers). Verify Nilsson diagram level ordering for deformed nuclei.",
+    "example": "LLM predicts ⁴²Si (Z=14, N=28) is spherical because N=28 is magic. Experiment: ⁴²Si has a large prolate deformation with E(2+) = 770 keV (not the > 2 MeV expected for a magic nucleus). The N=28 shell closure is eroded for neutron-rich nuclei due to the weakening of the f7/2–f5/2 spin-orbit gap.",
+    "domain": "Cross-domain (nuclear, astro, AMO, condensed matter, math phys)",
+    "source_file": "llm-errors-deep.md"
+  },
+  {
+    "id": 83,
+    "name": "Eddington luminosity and accretion limit errors",
+    "description": "LLMs miscalculate the Eddington luminosity L_Edd = 4*pi*G*M*m_p*c / sigma_T or apply it incorrectly: using electron mass instead of proton mass (factor of 1836 error), forgetting opacity depends on composition (sigma_T for pure hydrogen; kappa ~ 0.2(1+X) cm²/g for general composition), or treating L_Edd as a hard maximum when super-Eddington accretion is possible in certain geometries.",
+    "detection_strategy": "Verify L_Edd = 1.26 × 10³⁸ (M/M_sun) erg/s for solar composition. Check that opacity matches the composition: kappa_es = 0.20(1+X) cm²/g where X is hydrogen mass fraction (X=0.7 for solar). For super-Eddington sources: verify the geometry (photon trapping in advective flows, beaming in jets). Check that mass accretion rate M_dot_Edd = L_Edd/(eta*c²) uses the correct radiative efficiency eta (0.057 for Schwarzschild, 0.42 for maximal Kerr).",
+    "example": "LLM computes Eddington luminosity using electron mass m_e instead of proton mass m_p: L_Edd = 4*pi*G*M*m_e*c/sigma_T. This gives L_Edd too small by factor m_p/m_e = 1836. For a 10 M_sun black hole: wrong L_Edd = 6.9 × 10³⁴ erg/s vs correct L_Edd = 1.26 × 10³⁹ erg/s. The error makes ordinary X-ray binaries appear super-Eddington.",
+    "domain": "Cross-domain (nuclear, astro, AMO, condensed matter, math phys)",
+    "source_file": "llm-errors-deep.md"
+  },
+  {
+    "id": 84,
+    "name": "Wrong Friedmann equation usage for non-standard cosmologies",
+    "description": "LLMs apply the standard FLRW Friedmann equation H² = (8*pi*G/3)*rho - k/a² + Lambda/3 with wrong energy density components, incorrect equation of state parameters w (matter: 0, radiation: 1/3, dark energy: -1, stiff matter: +1), or confuse comoving and physical coordinates. For modified gravity (f(R), scalar-tensor), the effective Friedmann equation has additional terms that LLMs omit.",
+    "detection_strategy": "Verify energy conservation: d(rho*a³)/dt = -p*d(a³)/dt → rho ~ a^{-3(1+w)} for constant w. Check consistency: radiation rho_r ~ a^{-4}, matter rho_m ~ a^{-3}, Lambda = const. Verify transition redshifts: matter-radiation equality at z_eq ~ 3400, matter-Lambda equality at z ~ 0.3. For the acceleration equation: a_ddot/a = -(4*pi*G/3)(rho + 3p) + Lambda/3 — requires rho + 3p < 0 for acceleration, i.e., w < -1/3. Check age of universe: t_0 = integral_0^inf dz/((1+z)*H(z)) ~ 13.8 Gyr for standard LCDM.",
+    "example": "LLM solves the Friedmann equation for matter + dark energy but writes rho_DE ~ a^{-3(1+w)} with w = -0.9 as if dark energy dilutes like matter with a modified exponent. While technically correct for constant w, LLM then uses this for evolving w(a) = w_0 + w_a(1-a) (CPL parameterization) by substituting the current value of w, instead of solving the integral rho_DE = rho_DE,0 * exp(-3 * integral_0^a (1+w(a'))/a' da'). The error produces wrong expansion history and wrong distance-redshift relations.",
+    "domain": "Cross-domain (nuclear, astro, AMO, condensed matter, math phys)",
+    "source_file": "llm-errors-deep.md"
+  },
+  {
+    "id": 85,
+    "name": "Wrong multiphoton selection rules and dressed state errors",
+    "description": "LLMs apply single-photon selection rules (Delta_l = ±1, Delta_m = 0,±1) to multiphoton transitions, or incorrectly construct dressed states in strong-field AMO physics. For n-photon transitions: the selection rule becomes Delta_l = n, n-2, n-4, ... (parity change = (-1)^n). AC Stark shifts and Autler-Townes splittings are frequently computed with wrong detuning signs or missing counter-rotating terms.",
+    "detection_strategy": "For n-photon transitions: verify parity selection rule. Two-photon: Delta_l = 0, ±2 (same parity → s→s, s→d allowed). Three-photon: Delta_l = ±1, ±3 (opposite parity). Check AC Stark shift: Delta_E =",
+    "example": "Omega",
+    "domain": "Cross-domain (nuclear, astro, AMO, condensed matter, math phys)",
+    "source_file": "llm-errors-deep.md"
+  },
+  {
+    "id": 86,
+    "name": "BCS gap equation and superconductivity errors",
+    "description": "LLMs miscalculate the BCS gap Delta, confuse the gap with T_c, use wrong density of states, or apply BCS theory outside its weak-coupling regime. The BCS gap equation Delta = hbar*omega_D * exp(-1/(N(0)*V)) has an essential singularity — small errors in N(0)*V produce exponentially large errors in Delta. LLMs also confuse the zero-temperature gap 2*Delta(0) = 3.53*k_B*T_c (BCS ratio) with the gap at finite T.",
+    "detection_strategy": "Verify BCS ratio: 2*Delta(0)/(k_B*T_c) = 3.53 for weak coupling. Check: if the experimental ratio is significantly different (e.g., 4-5 for strong coupling), BCS theory is insufficient (use Eliashberg theory). Verify T_c = (hbar*omega_D/1.14)*exp(-1/(N(0)*V)) has the right prefactor. Check that the gap closes at T_c: Delta(T_c) = 0 with Delta(T) following the BCS temperature dependence. For d-wave superconductors (cuprates): gap has nodes, BCS s-wave assumption fails qualitatively.",
+    "example": "LLM computes T_c for a conventional superconductor using Delta(0) = hbar*omega_D * exp(-1/(N(0)*V)) and then writes T_c = Delta(0)/k_B, missing the BCS ratio factor. Correct: T_c = Delta(0)/(1.764*k_B). The error overestimates T_c by 76%. For Nb: Delta(0) ≈ 1.5 meV, T_c,correct = 9.3 K, T_c,wrong = 17.4 K.",
+    "domain": "Cross-domain (nuclear, astro, AMO, condensed matter, math phys)",
+    "source_file": "llm-errors-deep.md"
+  },
+  {
+    "id": 87,
+    "name": "Wrong magnetic reconnection topology",
+    "description": "LLMs confuse 2D (X-point, Y-point) and 3D (separator, quasi-separator, slip-running) reconnection topologies. Sweet-Parker (slow, 2D laminar) vs Petschek (fast, localized diffusion region) vs plasmoid-mediated (fast, 2D with islands) reconnection have different rates and different conditions for occurrence. 3D reconnection does not require null points — LLMs often claim it does.",
+    "detection_strategy": "Verify the reconnection rate: Sweet-Parker gives v_in/v_A ~ S^{-1/2} where S = L*v_A/eta is the Lundquist number; Petschek gives v_in/v_A ~ 1/ln(S); plasmoid-mediated gives ~ S^{-1/2} times number of plasmoids ~ S^{3/8}. For 3D: reconnection occurs wherever the field line mapping is discontinuous — null points are sufficient but not necessary. Check topology: does the B-field have the correct null structure? Verify the squashing factor Q for quasi-separatrix layers (Q >> 1 indicates reconnection site).",
+    "example": "LLM models solar flare reconnection using Sweet-Parker in 2D: reconnection rate ~ S^{-1/2} ~ 10^{-7} for coronal S ~ 10^{14}. This gives timescale ~ 10⁷ s (months). Observations: flares last minutes (~ 10² s). Must use either plasmoid-mediated (rate ~ 0.01 v_A independent of S) or 3D reconnection with guide field. The 5 orders of magnitude discrepancy is a fundamental failure of the Sweet-Parker model at large S.",
+    "domain": "Cross-domain (nuclear, astro, AMO, condensed matter, math phys)",
+    "source_file": "llm-errors-deep.md"
+  },
+  {
+    "id": 88,
+    "name": "Wrong decoherence channel application",
+    "description": "LLMs confuse the major quantum noise channels: depolarizing (symmetric), dephasing (T2 process, no energy exchange), amplitude damping (T1 process, energy relaxation), and bit-flip. Each has different Kraus operators, different error correction thresholds, and different effects on entanglement. Applying the wrong channel produces qualitatively wrong error rates and wrong quantum error correction code performance.",
+    "detection_strategy": "Verify the noise channel matches the physical process: spontaneous emission → amplitude damping (T1); elastic scattering / magnetic field fluctuations → pure dephasing (T2); thermal excitation → generalized amplitude damping. Check Kraus operators satisfy completeness: sum_k E_k^dag E_k = I. Verify that the channel is completely positive and trace-preserving (CPTP). For T1 and T2: verify T2 <= 2*T1 (general constraint). Check that the error rate per gate matches the noise model: p_error ~ t_gate/T_1,2.",
+    "example": "LLM models a superconducting qubit's noise as pure dephasing (T2 process only). In reality, superconducting qubits have T1 ~ 100 μs and T2 ~ 200 μs at best, with T1 often being the limiting process. Modeling only dephasing overestimates the fidelity of operations that are sensitive to energy relaxation (e.g., shelving states in higher levels), and predicts wrong quantum error correction thresholds for surface codes.",
+    "domain": "Cross-domain (nuclear, astro, AMO, condensed matter, math phys)",
+    "source_file": "llm-errors-deep.md"
+  },
+  {
+    "id": 89,
+    "name": "Wrong holonomic vs non-holonomic constraint classification",
+    "description": "LLMs misclassify constraints as holonomic (can be written as f(q,t) = 0) when they are actually non-holonomic (velocity-dependent, cannot be integrated to a position constraint). Non-holonomic constraints reduce DOF differently: they constrain velocities but not configurations. The Lagrangian method with Lagrange multipliers handles both, but the DOF counting is different: holonomic removes 1 coordinate per constraint; non-holonomic removes 1 velocity component but the configuration space remains unrestricted.",
+    "detection_strategy": "Verify: can the constraint be written purely in terms of positions and time, f(q_1,...,q_n,t) = 0? If yes → holonomic. If the constraint involves velocities and CANNOT be integrated to a position constraint → non-holonomic. Classic test: rolling without slipping on a surface is non-holonomic in 2D (disk on plane) but holonomic in 1D (wheel on rail). Check DOF: for N particles with k holonomic constraints, DOF = 3N - k. For non-holonomic: DOF in velocity space = 3N - k, but configuration space remains 3N-dimensional.",
+    "example": "LLM treats the rolling constraint of a sphere on a plane (v_contact = 0, i.e., v_cm = omega × R n̂) as holonomic. This is a non-holonomic constraint (2 equations relating 5 velocity DOF, cannot be integrated). With holonomic assumption: LLM predicts 3 configuration DOF (x, y, one angle). Correct: 5 configuration DOF (x, y, plus 3 Euler angles) with only 3 velocity DOF. The sphere can reach ANY position AND orientation — holonomic treatment wrongly restricts the accessible configurations.",
+    "domain": "Cross-domain (nuclear, astro, AMO, condensed matter, math phys)",
+    "source_file": "llm-errors-deep.md"
+  },
+  {
+    "id": 90,
+    "name": "Hyperscaling violation and wrong critical exponent relations",
+    "description": "LLMs misapply critical exponent scaling relations, especially hyperscaling (d*nu = 2 - alpha), which only holds below the upper critical dimension d_uc. Above d_uc (e.g., d > 4 for Ising), mean-field exponents apply and hyperscaling is violated. LLMs also confuse which exponents are independent: only 2 are independent (e.g., nu and eta), all others follow from scaling relations. Common errors include applying 2D Ising exponents in 3D or using mean-field in 2D.",
+    "detection_strategy": "Check dimension: for d > d_uc, use mean-field exponents (alpha = 0, beta = 1/2, gamma = 1, delta = 3, nu = 1/2, eta = 0). For d < d_uc: verify scaling relations — Rushbrooke: alpha + 2*beta + gamma = 2; Widom: gamma = beta*(delta - 1); Fisher: gamma = (2 - eta)*nu; Josephson/hyperscaling: d*nu = 2 - alpha. Cross-check: 3D Ising has alpha ≈ 0.110, beta ≈ 0.326, gamma ≈ 1.237, nu ≈ 0.630, eta ≈ 0.036 — verify these satisfy all scaling relations. At d = d_uc: logarithmic corrections appear.",
+    "example": "LLM computes critical exponents for the 4D Ising model using hyperscaling d*nu = 2 - alpha. With mean-field nu = 1/2: hyperscaling gives alpha = 2 - 4*(1/2) = 0, which happens to agree. But for 5D: hyperscaling gives alpha = 2 - 5*(1/2) = -1/2, while mean-field gives alpha = 0. The correct answer is alpha = 0 (mean-field) because d = 5 > d_uc = 4. At d = 4 exactly, there are logarithmic corrections to mean-field: C ~",
+    "domain": "Cross-domain (nuclear, astro, AMO, condensed matter, math phys)",
+    "source_file": "llm-errors-deep.md"
+  },
+  {
+    "id": 91,
+    "name": "Wrong conformal mapping and Riemann surface errors",
+    "description": "LLMs generate incorrect conformal mappings (e.g., wrong Schwarz-Christoffel transformations for polygonal domains, wrong Joukowski transformation parameters for airfoils), or mishandle branch points and sheet structure of Riemann surfaces. They confuse single-valued functions on a Riemann surface with multi-valued functions on the complex plane. Common errors: wrong branch cut placement, wrong monodromy matrices, wrong genus of the surface.",
+    "detection_strategy": "Verify conformal mappings by checking: (1) the map is analytic (Cauchy-Riemann equations), (2) the Jacobian J =",
+    "example": "f'(z)",
+    "domain": "Cross-domain (nuclear, astro, AMO, condensed matter, math phys)",
+    "source_file": "llm-errors-deep.md"
+  },
+  {
+    "id": 92,
+    "name": "Wrong Lyapunov exponent and chaos characterization",
+    "description": "LLMs miscalculate Lyapunov exponents by: (1) using too short a trajectory (transient behavior dominates), (2) not re-orthogonalizing the tangent vectors (for the full Lyapunov spectrum), (3) confusing the maximal Lyapunov exponent with the full spectrum, (4) claiming chaos based on a positive exponent in a Hamiltonian system without checking that the sum of all exponents is zero (required by Liouville's theorem).",
+    "detection_strategy": "Verify: for Hamiltonian systems, Lyapunov exponents come in pairs (lambda_i, -lambda_i) and sum to zero. For dissipative systems: sum of all exponents < 0 (phase space contraction). Check convergence: compute lambda_max over increasing trajectory lengths and verify it converges. For the Lorenz system (standard test): lambda_1 ≈ 0.906, lambda_2 = 0, lambda_3 ≈ -14.57 at standard parameters (sigma=10, rho=28, beta=8/3). Verify lambda_2 = 0 (always present for a continuous-time autonomous system). The Kaplan-Yorke dimension D_KY = j + (sum_{i=1}^{j} lambda_i) /",
+    "example": "lambda_{j+1}",
+    "domain": "Cross-domain (nuclear, astro, AMO, condensed matter, math phys)",
+    "source_file": "llm-errors-deep.md"
+  },
+  {
+    "id": 93,
+    "name": "Fresnel vs Fraunhofer diffraction regime confusion",
+    "description": "LLMs apply Fraunhofer (far-field) diffraction formulas when the Fresnel number N_F = a²/(lambda*L) > 1 (near-field regime), or vice versa. Fraunhofer diffraction gives simple Fourier transform patterns; Fresnel diffraction involves the more complex Fresnel integral with quadratic phase. The distinction matters: near-field patterns show fringes near the geometric shadow edge, while far-field patterns show the standard Airy disk or sinc² distributions.",
+    "detection_strategy": "Compute Fresnel number N_F = a²/(lambda*L) where a is aperture size, lambda is wavelength, L is observation distance. N_F >> 1: geometric optics (ray tracing). N_F ~ 1: Fresnel diffraction (must use Huygens-Fresnel integral). N_F << 1: Fraunhofer diffraction (Fourier transform of aperture). Spot check: for visible light (lambda = 500 nm), 1 mm aperture: Fraunhofer at L > a²/lambda = 2 m. For X-rays (lambda = 0.1 nm), 10 μm aperture: Fraunhofer at L > 1 m.",
+    "example": "LLM computes diffraction pattern of a 1 mm slit at 10 cm distance using Fraunhofer theory (simple sinc² pattern). Fresnel number = (0.5 mm)²/(500 nm × 100 mm) ≈ 5. Since N_F >> 1, the near-field Fresnel pattern applies — it shows multiple Fresnel fringes near the geometric shadow, not the smooth sinc² envelope. The Fraunhofer result at this distance predicts the central maximum width wrong by a factor of ~5.",
+    "domain": "Cross-domain (nuclear, astro, AMO, condensed matter, math phys)",
+    "source_file": "llm-errors-deep.md"
+  },
+  {
+    "id": 94,
+    "name": "Wrong Maxwell construction for first-order transitions",
+    "description": "LLMs apply incorrect equal-area (Maxwell) constructions for first-order phase transitions. The Maxwell construction requires equal pressure in both phases AND equal chemical potential: the areas above and below the horizontal line in a P-V diagram must be equal. Common errors: applying the construction to the wrong isotherm (must be below T_c), drawing the tie line at the wrong pressure, or using Maxwell construction when the transition is actually continuous (second-order).",
+    "detection_strategy": "Verify: (1) the temperature is below the critical temperature T_c (above T_c, no phase transition), (2) the equal-area rule: integral from V_liquid to V_gas of (P(V) - P_coexist) dV = 0, (3) both endpoints (V_liquid, P_coexist) and (V_gas, P_coexist) lie on the equation of state curve, (4) the intermediate region has (dP/dV)_T > 0 (mechanically unstable, unphysical). For van der Waals: T_c = 8a/(27Rb), P_c = a/(27b²), V_c = 3b. Below T_c: use Clausius-Clapeyron dP/dT = L/(T*Delta_V) to cross-check the coexistence curve slope.",
+    "example": "LLM applies Maxwell construction to the van der Waals equation at T = 0.9*T_c. Instead of finding the pressure P_eq where the equal-area rule is satisfied, it uses the mean of the local maximum and minimum pressures: P_eq = (P_max + P_min)/2. This is NOT the Maxwell construction — the areas are generally not equal at the arithmetic mean pressure. For T/T_c = 0.9: the correct coexistence pressure is P/P_c ≈ 0.647, while the arithmetic mean gives P/P_c ≈ 0.776 (20% error). This shifts the coexistence volumes and gets the latent heat wrong.",
+    "domain": "Cross-domain (nuclear, astro, AMO, condensed matter, math phys)",
+    "source_file": "llm-errors-deep.md"
+  },
+  {
+    "id": 95,
+    "name": "Wrong Brillouin zone construction and high-symmetry point labeling",
+    "description": "LLMs construct wrong Brillouin zones for non-cubic lattices or mislabel high-symmetry points. The BZ is the Wigner-Seitz cell of the reciprocal lattice — not the real-space unit cell. For hexagonal lattices (graphene, TMDs), the BZ is a rotated hexagon. For FCC: the BZ is a truncated octahedron with points Gamma, X, W, K, L, U. For BCC: the BZ is a rhombic dodecahedron. Wrong BZ → wrong band structure → wrong density of states → wrong electronic properties.",
+    "detection_strategy": "Verify reciprocal lattice vectors: b_i = 2*pi * (a_j × a_k) / (a_i · (a_j × a_k)). Check BZ volume: V_BZ = (2*pi)³/V_cell. Verify high-symmetry points match the space group: Gamma = (0,0,0) always. For FCC: X = (2*pi/a)(1,0,0), L = (pi/a)(1,1,1), W = (2*pi/a)(1,1/2,0), K = (3*pi/2a)(3/4,3/4,0). For hexagonal: K = (2*pi/a)(1/3, 1/3, 0) [Dirac point in graphene], M = (2*pi/a)(1/2, 0, 0). Check that labeling is consistent with the Bilbao Crystallographic Server or Bradley & Cracknell tables.",
+    "example": "LLM computes band structure of graphene along Gamma-M-K-Gamma path but places K at (2*pi/a)(1/2, 1/(2*sqrt(3)), 0) instead of the correct (2*pi/a)(1/3, 1/sqrt(3)/3, 0) = (4*pi/(3a))(1, 0, 0) in Cartesian. The Dirac cone at the wrong K-point appears shifted or absent entirely, and the linear dispersion E = hbar*v_F*",
+    "domain": "Cross-domain (nuclear, astro, AMO, condensed matter, math phys)",
+    "source_file": "llm-errors-deep.md"
+  },
+  {
+    "id": 96,
+    "name": "Wrong nuclear binding energy and liquid drop model errors",
+    "description": "LLMs misapply the semi-empirical mass formula (Bethe-Weizsacker): B(Z,N) = a_V*A - a_S*A^{2/3} - a_C*Z(Z-1)/A^{1/3} - a_A*(N-Z)²/(4A) ± delta(A,Z). Common errors: wrong signs (all terms after a_V are negative contributions to binding), wrong pairing term (delta > 0 for even-even, 0 for odd-A, < 0 for odd-odd), wrong Coulomb term (Z(Z-1), not Z²), and confusing binding energy per nucleon B/A with total binding energy. The iron peak (maximum B/A ~ 8.8 MeV at Fe-56) is a critical benchmark.",
+    "detection_strategy": "Verify coefficients (standard Rohlf values): a_V = 15.56 MeV, a_S = 17.23 MeV, a_C = 0.697 MeV, a_A = 23.29 MeV, delta = 12/sqrt(A) MeV. Check against known binding energies: ⁴He: B/A = 7.07 MeV, ¹²C: B/A = 7.68 MeV, ⁵⁶Fe: B/A = 8.79 MeV, ²³⁸U: B/A = 7.57 MeV. Verify stability: driplines occur where S_n or S_p → 0 (one-neutron/proton separation energy). For fission: check that the fission barrier V_fiss ~ 0.022*Z²/A (Bohr-Wheeler) gives correct stability boundary at Z²/A ~ 50.",
+    "example": "LLM writes the Coulomb term as a_C*Z²/A^{1/3}, using Z² instead of Z(Z-1). For heavy nuclei (U-238, Z=92): Z² = 8464 vs Z(Z-1) = 8372, a 1.1% difference. This seems small but for the binding energy it shifts B by ~0.6 MeV, which affects the neutron separation energy S_n by the same amount — enough to move the predicted neutron dripline by several isotopes. For superheavy elements (Z > 110) the error is proportionally larger.",
+    "domain": "Cross-domain (nuclear, astro, AMO, condensed matter, math phys)",
+    "source_file": "llm-errors-deep.md"
+  },
+  {
+    "id": 97,
+    "name": "Wrong Penrose diagram topology",
+    "description": "LLMs draw incorrect Penrose (conformal, Carter-Penrose) diagrams for standard spacetimes: wrong causal structure, missing regions, wrong identification of boundaries (i⁰, i±, J±). For Kerr black holes: the maximal extension has an infinite chain of asymptotic regions connected through ring singularities, which LLMs frequently truncate or draw with wrong connectivity. For Reissner-Nordstrom: the inner horizon creates a Cauchy horizon with different causal structure than the outer.",
+    "detection_strategy": "Verify diagram boundaries: (1) timelike future/past infinity i± are points at the top/bottom, (2) spacelike infinity i⁰ is at the sides, (3) null infinities J± are 45° lines. Check: null geodesics go at 45°, timelike curves stay inside the light cone. For Schwarzschild: two asymptotic regions, one future singularity, one past singularity — diamond topology. For Kerr: verify ring singularity is timelike (avoidable), inner horizon is a Cauchy horizon, and passage through leads to a new asymptotic region. Check: does the diagram correctly show that signals from inside the black hole cannot reach J+?",
+    "example": "LLM draws the Penrose diagram for the Reissner-Nordstrom black hole with a single horizon (like Schwarzschild). The correct RN diagram has TWO horizons: outer (event horizon at r_+) and inner (Cauchy horizon at r_-). The maximal extension is an infinite vertical chain: asymptotic region → outer horizon → trapped region between horizons → inner horizon → new asymptotic region (with naked singularity) → repeat. The single-horizon diagram misses the Cauchy horizon entirely, gets the singularity type wrong (spacelike instead of timelike), and misses the infinite chain structure.",
+    "domain": "Cross-domain (nuclear, astro, AMO, condensed matter, math phys)",
+    "source_file": "llm-errors-deep.md"
+  },
+  {
+    "id": 98,
+    "name": "Wrong entanglement measure and monogamy violations",
+    "description": "LLMs confuse different entanglement measures (entanglement entropy, concurrence, negativity, entanglement of formation) and apply them in wrong contexts. Entanglement entropy applies to pure bipartite states only. For mixed states: need concurrence, negativity, or entanglement of formation. LLMs also violate the monogamy of entanglement: for qubits, the Coffman-Kundu-Wootters (CKW) inequality C²_{A",
+    "detection_strategy": "BC} >= C²_{AB} + C²_{AC} constrains the distribution of entanglement.",
+    "example": "Check which measure is appropriate: pure bipartite → von Neumann entropy S = -Tr(rho_A ln rho_A). Mixed bipartite → negativity N = (",
+    "domain": "Cross-domain (nuclear, astro, AMO, condensed matter, math phys)",
+    "source_file": "llm-errors-deep.md"
+  },
+  {
+    "id": 99,
+    "name": "Wrong magnetic mirror ratio and adiabatic invariant",
+    "description": "LLMs miscalculate the magnetic mirror ratio R = B_max/B_min for particle confinement, confuse the first adiabatic invariant mu = m*v_perp²/(2B) with the magnetic moment, or apply the adiabatic invariant when the field changes too rapidly (violation condition:",
+    "detection_strategy": "dB/ds",
+    "example": "* rho_L / B ~ 1 where rho_L is the Larmor radius). The loss cone angle theta_LC = arcsin(sqrt(B_min/B_max)) is inverted in about half of LLM attempts.",
+    "domain": "Cross-domain (nuclear, astro, AMO, condensed matter, math phys)",
+    "source_file": "llm-errors-deep.md"
+  },
+  {
+    "id": 100,
+    "name": "Jeans instability criterion errors",
+    "description": "LLMs misapply the Jeans criterion for gravitational collapse: the Jeans length lambda_J = c_s*sqrt(pi/(G*rho)) and Jeans mass M_J = (4*pi/3)*rho*(lambda_J/2)³. Common errors: wrong numerical prefactors (pi vs 4*pi, factor of 2), using the wrong sound speed (isothermal c_s² = k_BT/(mu*m_H) vs adiabatic c_s² = gamma*k_BT/(mu*m_H)), and ignoring magnetic pressure, turbulence, or rotation which increase the effective Jeans mass. In the expanding universe, the Jeans analysis must use the comoving wavenumber and the Hubble expansion modifies the growth rate.",
+    "detection_strategy": "Verify Jeans wavenumber: k_J² = 4*pi*G*rho/c_s². Check Jeans mass scaling: M_J ~ T^{3/2} * rho^{-1/2} (for isothermal). For the ISM: typical values n_H ~ 1 cm^{-3}, T ~ 100 K → M_J ~ 1000 M_sun, lambda_J ~ 20 pc. For molecular clouds: n ~ 10³ cm^{-3}, T ~ 10 K → M_J ~ 5 M_sun, lambda_J ~ 0.4 pc. Verify consistency with observed star-forming cloud masses. For cosmological Jeans analysis: the growth rate is sigma_ddot + 2H*sigma_dot - 4*pi*G*rho_0*sigma = 0 (not the static result).",
+    "example": "LLM computes the Jeans mass for a molecular cloud at T = 10 K, n = 10⁴ cm^{-3} using the adiabatic sound speed c_s = sqrt(gamma*k_B*T/(mu*m_H)) with gamma = 5/3. Molecular clouds are approximately isothermal (cooling time << dynamical time), so the correct sound speed is c_s = sqrt(k_B*T/(mu*m_H)) with gamma = 1. Using gamma = 5/3 overestimates c_s by factor sqrt(5/3) ≈ 1.29, which overestimates M_J by factor (5/3)^{3/2} ≈ 2.15 and lambda_J by factor sqrt(5/3) ≈ 1.29. This makes the predicted fragment mass 2× too large, shifting the initial mass function.",
+    "domain": "Cross-domain (nuclear, astro, AMO, condensed matter, math phys)",
+    "source_file": "llm-errors-deep.md"
+  },
+  {
+    "id": 101,
+    "name": "Kramers degeneracy misapplication",
+    "description": "LLMs misapply Kramers' theorem (time-reversal symmetry guarantees at least 2-fold degeneracy for half-integer spin systems) to integer-spin systems where it does not apply, or forget to check that time-reversal symmetry is actually preserved (magnetic fields, magnetic order break time-reversal). The theorem requires: (1) time-reversal invariant Hamiltonian (T*H*T^{-1} = H), (2) half-integer total spin (odd number of electrons). When either condition fails, Kramers degeneracy is not guaranteed.",
+    "detection_strategy": "Check both conditions: (1) Is time-reversal preserved? External B-field, ferromagnetic order, or spin-orbit coupling in the presence of magnetism all break T. (2) Is the spin half-integer? Count electrons: odd number → half-integer total spin → Kramers applies (if T preserved). Even number → integer spin → no Kramers guarantee. Verify: for a Kramers doublet, the two states are related by time-reversal and cannot be split by any time-reversal-invariant perturbation (crystal field, strain, etc.). In the presence of spin-orbit coupling but preserved T: bands are at least 2-fold degenerate at every k-point. Without SOC: spin degeneracy is trivial (not protected).",
+    "example": "LLM analyzes the electronic structure of a ferromagnetic material (e.g., Fe) and claims Kramers degeneracy protects band crossings. Ferromagnetism breaks time-reversal symmetry — Kramers' theorem does not apply. The exchange splitting lifts the spin degeneracy by ~2 eV for Fe, producing majority and minority spin bands with different energies. Claiming Kramers degeneracy for a ferromagnet is a fundamental conceptual error that produces wrong predictions for magnetoresistance, spin transport, and magneto-optical effects.",
+    "domain": "Cross-domain (nuclear, astro, AMO, condensed matter, math phys)",
+    "source_file": "llm-errors-deep.md"
+  },
+  {
+    "id": 102,
+    "name": "Catastrophic cancellation",
+    "description": "LLMs compute differences of nearly-equal large numbers without recognizing catastrophic loss of significant digits. Common in: energy differences (correlation energy = total - HF), scattering amplitudes (forward scattering with cancelling diagrams), and numerical derivatives of smooth functions. The result may have zero meaningful digits while appearing finite.",
+    "detection_strategy": "Check: (a) compute both terms independently and estimate the number of shared leading digits; (b) if cancellation exceeds half the working precision, restructure the calculation (use identity, compute difference directly, or use higher precision); (c) for numerical derivatives, use complex-step differentiation f'(x) ≈ Im[f(x+ih)]/h which avoids cancellation entirely.",
+    "example": "LLM computes binding energy as E_total - E_A - E_B where E_total ≈ -1000.0053 au, E_A ≈ -500.0021 au, E_B ≈ -500.0019 au. The difference is 0.0013 au but each term has ~10 significant digits in double precision, so the difference retains only ~4 digits. At single precision (7 digits), the result is pure noise.",
+    "domain": "Extended (numerical relativity, chemistry, plasma, computing)",
+    "source_file": "llm-errors-extended.md"
+  },
+  {
+    "id": 103,
+    "name": "Missing functional Jacobian",
+    "description": "When performing field redefinitions φ → φ'(φ) in the path integral, the measure Dφ transforms with a Jacobian determinant det(δφ'/δφ). LLMs routinely drop this factor, which can generate anomalous contributions (the Fujikawa method for the chiral anomaly relies precisely on this Jacobian). Missing it silently eliminates anomaly terms that are physically observable.",
+    "detection_strategy": "After any field redefinition in a path integral: (a) write the Jacobian explicitly as det(δφ'/δφ); (b) regularize the determinant (zeta function, heat kernel, Pauli-Villars); (c) check if the Jacobian is non-trivial (it equals 1 only for linear redefinitions with field-independent coefficients). For chiral transformations ψ → exp(iαγ₅)ψ, the Jacobian produces the ABJ anomaly.",
+    "example": "LLM performs a chiral rotation to remove the θ-term from QCD and claims it vanishes. The Jacobian of the chiral rotation generates exactly -2N_f·θ·(g²/32π²)·F·F̃ which is the anomaly. The θ-term is physical (strong CP problem).",
+    "domain": "Extended (numerical relativity, chemistry, plasma, computing)",
+    "source_file": "llm-errors-extended.md"
+  },
+  {
+    "id": 104,
+    "name": "IR-unsafe observable computation",
+    "description": "LLMs compute observables that are infrared-unsafe (sensitive to arbitrarily soft or collinear radiation) and report finite numerical results from truncated perturbation theory. IR-unsafe observables depend on the IR cutoff and have no well-defined perturbative expansion. Numerical finiteness at fixed order is an artifact of truncation, not physical.",
+    "detection_strategy": "Check IR safety: an observable O is IR-safe if it is unchanged by adding soft or collinear partons. Specifically: O({p₁,...,pₙ}) = O({p₁,...,pₙ,q}) when q→0 (soft) and O({p₁,...,pₙ}) = O({p₁,...,pᵢ+pⱼ,...,pₙ}) when pᵢ‖pⱼ (collinear). Jet algorithms (anti-kT, C/A) are IR-safe; cone algorithms without split/merge are not. Event shapes (thrust, C-parameter) are IR-safe; particle multiplicity is not.",
+    "example": "LLM computes \"number of jets\" using a cone algorithm at NLO and reports a finite cross section. But adding a soft gluon can change jet count from 2→3, making the observable IR-unsafe. The NLO result is cutoff-dependent and the NNLO correction diverges. Using anti-kT instead gives IR-safe jet cross sections.",
+    "domain": "Extended (numerical relativity, chemistry, plasma, computing)",
+    "source_file": "llm-errors-extended.md"
+  }
+]
